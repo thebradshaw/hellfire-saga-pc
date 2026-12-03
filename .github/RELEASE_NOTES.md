@@ -8,18 +8,20 @@ HellFire Saga v2.11 ROM, already patched onto your own Sonic 3 ROM (SHA-1
 **Linux (x86-64):** extract and run `./hellfire`. Needs SDL2
 (`sudo apt install libsdl2-2.0-0`).
 
-New in 1.1: **Sonic Mania mode**
-- The game now plays at 424×240 by default, Sonic Mania's own picture size:
-  wider than before and 16 lines taller, with the level, rings and enemies
-  drawn all the way to every edge.
-- In boss fights and cutscenes the black bars close in from all four sides,
-  back to the original 320×224, so bosses play exactly as designed.
-- The health meter sits further out in the corner while you run, and slides
-  back in with the boss bars.
-- Fixes for the wide screens: stray sprite pieces no longer flash at the
-  right edge, and Forest of Decay act 2's rain now reaches the left edge.
-- Pick the screen under Options → Screen: Mania 424×240, Wide 400×224 or the
-  original 320×224.
+New in 1.2: **120 FPS mode (experimental)**
+- On a 120 Hz (or faster) screen, the game can now show twice as many
+  pictures a second. Between each pair of real frames it draws one in-between
+  frame, with the level and every sprite halfway along.
+- The game itself still runs at exactly 60 frames a second, so physics,
+  animations, palettes and boss patterns are unchanged.
+- Level edges are drawn exactly as the game drew them, even at top speed and
+  in Mania mode. On camera cuts, screen shakes and a few other moments it
+  simply shows the real frame twice.
+- Off by default: turn it on under Options → Frame rate → 120 FPS
+  (experimental).
+
+New in 1.1: **Sonic Mania mode**: the game plays at 424×240 by default, with
+black bars that close in from all four sides for boss fights and cutscenes.
 
 What's in it:
 - Sonic Mania mode (424×240) and 400×224 widescreen, with black bars that
@@ -27,7 +29,7 @@ What's in it:
 - The game's 68000 code is recompiled to native C from your ROM when you press
   Play (about a second). **Game code** in the launcher options switches to
   the emulated CPU instead.
-- 60/120 FPS, VSync, CRT effects, optional invincibility, bug fixes
+- Experimental 120 FPS mode, VSync, CRT effects, optional invincibility, bug fixes
 - Soundtrack player with the official album's track names
 - Launcher art by SAWhane
 
