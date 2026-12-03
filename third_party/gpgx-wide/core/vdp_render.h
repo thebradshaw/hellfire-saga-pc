@@ -108,6 +108,8 @@ extern uint16 spr_col;
 extern void render_init(void);
 extern void render_reset(void);
 extern void render_line(int line);
+extern void (*hf_line_hook)(int line);   /* hellfire-saga-pc */
+extern int hf_hide_sprites;              /* hellfire-saga-pc: tests only */
 extern void blank_line(int line, int offset, int width);
 extern void remap_line(int line);
 extern void window_clip(unsigned int data, unsigned int sw);

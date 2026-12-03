@@ -43,6 +43,8 @@
 #include "eq.h"
 #include "fm_enhance.h"
 
+void (*hf_frame_hook)(void);   /* hellfire-saga-pc: see the end of system_frame_gen */
+
 extern int8 audio_hard_disable;
 
 /* Global variables */
@@ -851,6 +853,10 @@ void system_frame_gen(int do_skip)
     int extra;
     for (extra = 0; extra < config.v_extra_below; extra++) render_line(bitmap.viewport.h + extra);
   }
+
+  /* hellfire-saga-pc: the whole picture is drawn and nothing has changed
+     since: the 120 FPS mode draws its in-between frame now (src/interp.c). */
+  if (hf_frame_hook && !do_skip) hf_frame_hook();
 
   /* check viewport changes */
   if (bitmap.viewport.w != bitmap.viewport.ow)

@@ -100,6 +100,7 @@ typedef struct
 
 /* Global variables */
 extern t_bitmap bitmap;
+extern void (*hf_frame_hook)(void);   /* hellfire-saga-pc */
 extern t_snd snd;
 extern uint32 mcycles_vdp;
 extern int16 SVP_cycles; 
