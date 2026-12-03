@@ -117,6 +117,7 @@ add_executable(hellfire WIN32
   src/launcher.c
   src/gamefx.c
   src/soundtrack.c
+  src/interp.c
   ${HF_RECOMP_SOURCES})
 
 target_link_libraries(hellfire PRIVATE gpgx ${HF_TCC_LIB})
@@ -173,6 +174,13 @@ if(UNIX)
   target_link_libraries(hellfire_smoketest PRIVATE m)
 endif()
 
+# In-between frames of the 120 FPS mode: level edges and no state leaks.
+add_executable(hellfire_interp_check tools/interp_check.c src/interp.c src/emu.c src/hf_file.c src/widescreen.c src/gamefx.c ${HF_RECOMP_SOURCES})
+target_link_libraries(hellfire_interp_check PRIVATE gpgx ${HF_TCC_LIB})
+if(UNIX)
+  target_link_libraries(hellfire_interp_check PRIVATE m ${CMAKE_DL_LIBS})
+endif()
+
 # Per-instruction fuzz test of the recompiler (Linux, calls gcc).
 if(UNIX AND NOT APPLE)
   add_executable(hellfire_recomp_fuzz tools/recomp_fuzz.c src/native.c
@@ -180,7 +188,7 @@ if(UNIX AND NOT APPLE)
   target_link_libraries(hellfire_recomp_fuzz PRIVATE gpgx m ${CMAKE_DL_LIBS})
 endif()
 
-foreach(t hellfire hellfire_smoketest hellfire_recomp_check hellfire_recomp_fuzz)
+foreach(t hellfire hellfire_smoketest hellfire_recomp_check hellfire_recomp_fuzz hellfire_interp_check)
   if(TARGET ${t})
     add_dependencies(${t} hf_rt_embed)
   endif()

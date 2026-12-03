@@ -605,6 +605,11 @@ static object_info_t obj_info[2][64];   /* hellfire-saga-pc: wide modes allow vi
 /* Sprite Counter */
 static uint8 object_count[2];
 
+/* hellfire-saga-pc: the 120 FPS mode (src/interp.c) draws an extra frame
+   between game frames and must save and restore these around it. */
+PIXEL_OUT_T *const hf_pixel = pixel;
+uint8 *const hf_spr_ovr = &spr_ovr;
+
 /* Sprite Collision Info */
 uint16 spr_col;
 
@@ -5025,8 +5030,15 @@ void render_reset(void)
 /* Line rendering functions                                                 */
 /*--------------------------------------------------------------------------*/
 
+/* hellfire-saga-pc: called before each line is drawn (the 120 FPS mode logs
+   what each line used, see src/interp.c) */
+void (*hf_line_hook)(int line);
+int hf_hide_sprites;
+
 void render_line(int line)
 {
+  if (hf_line_hook) hf_line_hook(line);
+
   /* Check display status */
   if (reg[1] & 0x40)
   {
@@ -5040,8 +5052,8 @@ void render_line(int line)
     /* Render BG layer(s) */
     render_bg(line);
 
-    /* Render sprite layer */
-    render_obj(line & 1);
+    /* Render sprite layer (hellfire-saga-pc: tests can hide it) */
+    if (!hf_hide_sprites) render_obj(line & 1);
 
     /* Left-most column blanking */
     if (reg[0] & 0x20)

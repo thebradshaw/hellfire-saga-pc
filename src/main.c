@@ -16,6 +16,7 @@
 #include "widescreen.h"
 #include "gamefx.h"
 #include "soundtrack.h"
+#include "interp.h"
 #include "native.h"
 #include "hf_file.h"
 
@@ -79,6 +80,7 @@ static void save_missed(void)
 static void stop_game(void)
 {
   save_missed();
+  interp_stop();
   emu_unload();
 }
 
@@ -117,6 +119,8 @@ static int start_game(void)
   video_fit_game(320 + columns * 8, mania ? 240 : 224);
   gamefx_reset();
   gamefx_set_invincible(settings.invincible);
+  /* 120 FPS: in-between frames (its sprite hooks are ROM patches too). */
+  if (!settings.fps120 || !interp_start()) interp_stop();
   /* After every ROM patch: recompile the code exactly as it will run. */
   start_native();
   game_w = game_h = 0;
@@ -143,11 +147,13 @@ static void run_one_frame(void)
 }
 
 /* Copies the game frame, adds the bars and fixes, and shows it. dt is the
-   real time since the last present, for smooth bar motion. */
-static void present_game(double dt)
+   real time since the last present, for smooth bar motion. in_between:
+   show the 120 FPS mode's in-between frame for the latest game frame. */
+static void present_game(double dt, int in_between)
 {
   int w, h, pitch, y;
-  const uint32_t *px = emu_frame(&w, &h, &pitch);
+  const uint32_t *px = in_between ? interp_frame(&w, &h, &pitch) : NULL;
+  if (!px) px = emu_frame(&w, &h, &pitch);
   if (w > 576) w = 576;
   if (h > 240) h = 240;
   for (y = 0; y < h; y++)
@@ -196,6 +202,7 @@ int main(int argc, char **argv)
   int tick = 0;
   double refresh = 0.0;      /* measured time between vsynced presents */
   int locked_every = 0;
+  int mid_left = 0;          /* 120 FPS: refreshes left to show the in-between frame */
 
   if (SDL_Init(SDL_INIT_EVENTS | SDL_INIT_TIMER) < 0)
   {
@@ -234,7 +241,7 @@ int main(int argc, char **argv)
     SDL_Event e;
     Uint64 now;
     double period, dt;
-    int every, paced_by_vsync;
+    int every, paced_by_vsync, ran = 0;
 
     while (SDL_PollEvent(&e))
     {
@@ -328,6 +335,7 @@ int main(int argc, char **argv)
             case PAUSE_RESET:
               emu_reset();
               gamefx_reset();
+              interp_reset();
               mode = MODE_GAME;
               audio_pause(0);
               acc = 0.0;
@@ -391,7 +399,7 @@ int main(int argc, char **argv)
         int late = dt > refresh * 1.6 ? (int)(dt / refresh + 0.5) - 1 : 0;
         if (late > 3) late = 3;
         tick += 1 + late;
-        while (tick >= every) { run_one_frame(); tick -= every; }
+        while (tick >= every) { run_one_frame(); tick -= every; ran++; }
         acc = 0.0;
       }
       else
@@ -409,9 +417,19 @@ int main(int argc, char **argv)
           run_one_frame();
           acc -= period;
           steps++;
+          ran++;
         }
       }
-      present_game(dt);
+      /* 120 FPS: a game frame that just ran is shown first as its
+         in-between frame, then as itself: for the first half of the
+         refreshes it gets (1 of 2 at 120 Hz, 2 of 4 at 240 Hz). Only when
+         a refresh comes before the next game frame: a 100 Hz or faster
+         screen, or the timer pacing below at half frames. */
+      if (ran)
+        mid_left = every >= 2 ? every / 2 :
+                   (!paced_by_vsync || (every == 0 && refresh < period * 0.75)) ? 1 : 0;
+      present_game(dt, settings.fps120 && mid_left > 0);
+      if (mid_left > 0) mid_left--;
 
       if (!paced_by_vsync)
       {

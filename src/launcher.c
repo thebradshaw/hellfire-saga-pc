@@ -123,7 +123,7 @@ static void option_value(int i, char *buf, size_t n)
     case 2: snprintf(buf, n, "%s", settings.scale_mode == SCALE_INTEGER ? "Pixel perfect" : "Fill screen"); break;
     case 3: snprintf(buf, n, "%s", settings.crt == CRT_FULL ? "CRT (scanlines + RGB mask)" :
                                    settings.crt == CRT_SCANLINES ? "Scanlines" : "Off"); break;
-    case 4: snprintf(buf, n, "%s", settings.fps120 ? "120 FPS" : "60 FPS"); break;
+    case 4: snprintf(buf, n, "%s", settings.fps120 ? "120 FPS (experimental)" : "60 FPS"); break;
     case 5: snprintf(buf, n, "%s", settings.vsync ? "On" : "Off"); break;
     case 6: snprintf(buf, n, "%s", settings.invincible ? "On (spikes, pits and crushing still hurt)" : "Off"); break;
     case 7: snprintf(buf, n, "%s", !settings.native ? "Emulated 68000" :

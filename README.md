@@ -46,8 +46,13 @@ Bosses and cutscenes close in to the original 320×224 picture, as the game was 
 - A **Sonic Mania mode at 424×240** (the default), Mania's own picture size: wider again, and 16 lines taller, with the level drawn past the old top and bottom edges and the health meter moved out to the corner. Pick it or the others under Options → Screen (Mania 424×240, 400×224 or the original 320×224)
 - A launcher with art by **SAWhane**
 - Black bars that slide in during boss fights and cutscenes, so those play at the original 320px width (in Mania mode they close in from all four sides, to the original 320×224), then slide back out; they stay on for screens made only 320px wide (title, menus, results, the final boss and the ending)
-- 60 or 120 FPS presentation, with VSync on or off; frame pacing locks to
-  the display's measured refresh rate for smooth motion
+- 60 FPS, or an **experimental 120 FPS** mode for 120 Hz+ screens (Options →
+  Frame rate, off by default): the game still runs exactly 60 times a
+  second, and an in-between frame is drawn after each one, with the level
+  and every sprite halfway along. Animations, palettes and bosses keep
+  their exact timing (see [120 FPS mode](#120-fps-mode-experimental))
+- VSync on or off; frame pacing locks to the display's measured refresh
+  rate for smooth motion
 - CRT effect: scanlines, or scanlines plus an RGB mask
 - Optional invincibility: enemies and drowning can't hurt you, but spikes,
   pits and being crushed still do
@@ -122,6 +127,34 @@ GitHub Actions builds both on every pull request. Download them from the run's *
 On Linux, `HF_NATIVE_CC="gcc -O1"` makes the game and the checker build the
 native code with gcc instead of TinyCC (slow to compile, faster to run).
 
+## 120 FPS mode (experimental)
+
+The game's code is never run faster: each 60 Hz frame is drawn as usual,
+then `src/interp.c` draws one more picture from the same video state, with
+the planes' scroll and the sprites halfway back to the frame before. It goes
+on screen first, then the real frame, so motion updates 120 times a second
+while tiles, palettes, animation frames and boss scripts change only on real
+frames, as before. That costs half a frame of delay (about 8 ms) and about
+0.5 ms of CPU per frame.
+
+- Level edges: the planes are only 512×256 pixels and the game draws the
+  next rows and columns as they come into view (in the 424×240 mode there is
+  no spare row at all), so each cell of the in-between frame is taken as the
+  real frame showed it, or as the frame before showed it, never from video
+  memory the game may already have changed.
+- Sprites: small hooks in the game's sprite builder record which object drew
+  which pieces, so all of an object's pieces move together by that object's
+  own step. The hooks' 68000 time is given back, so the game plays the same
+  frame for frame with the mode on or off.
+- No in-between frame (the real one is shown twice) on camera cuts, screen
+  shakes, mid-picture register changes, or while tile art is being loaded.
+
+```
+# in-between frames for a zone, scripted input: level cells checked against
+# the frames before and after, and game frames identical with them off
+HIDE_SPRITES=1 ./build/hellfire_interp_check HellfireSaga.gen out 13 0101 "W30,R200,DC40,W1,RC300"
+```
+
 ## How it fits together
 
 ```
@@ -134,6 +167,7 @@ src/controls.c    keyboard + SDL game controllers
 src/romcheck.c    SHA-1 check of the player's ROM
 src/widescreen.c  in-memory patches so the game draws level + sprites 400px wide (or 424x240)
 src/gamefx.c      boss/cutscene bars, SEGA screen fix, game bug fixes, invincibility
+src/interp.c      experimental 120 FPS mode: in-between frames
 src/soundtrack.c  soundtrack player (boots the ROM, freezes it, runs its sound driver)
 src/emu.c         the only file that talks to the hardware core
 src/native.c      runs recompiled code in the 68000's place, interpreter fallback
