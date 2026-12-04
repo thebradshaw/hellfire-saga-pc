@@ -53,9 +53,9 @@ jobs:
             adb logcat -c
             adb shell am start -W -n io.github.thebradshaw.hellfiresaga/.HellfireActivity
             sleep 15
-            echo "=== PID"; adb shell pidof io.github.thebradshaw.hellfiresaga || echo "NOT RUNNING"
-            adb shell screencap -p /sdcard/s.png
-            adb pull /sdcard/s.png s.png
+            echo "=== PID"; adb shell ps | grep hellfiresaga || echo "NOT RUNNING"
+            adb shell screencap -p /data/local/tmp/s.png
+            adb pull /data/local/tmp/s.png s.png
             echo "=== APP LOG"; adb logcat -d | grep -iE "SDL|hellfire|FATAL|AndroidRuntime|libc  |DEBUG  " | tail -60
             python3 -c "from PIL import Image; im=Image.open('s.png').convert('RGB'); im.thumbnail((800,800)); im.save('t.jpg', quality=70); print(im.size)"
             echo "=== SCREENSHOT BASE64 BEGIN"; base64 -w 0 t.jpg; echo; echo "=== SCREENSHOT BASE64 END"
@@ -63,8 +63,14 @@ jobs:
             python3 -c "from PIL import Image; w,h=Image.open('s.png').size; s=min(w/800,h/448); print(int(w/2), int(357*s+(h-448*s)/2))" > tap.txt; cat tap.txt
             adb shell input tap $(cat tap.txt)
             sleep 6
-            adb shell screencap -p /sdcard/s2.png
-            adb pull /sdcard/s2.png s2.png
+            adb shell screencap -p /data/local/tmp/s2.png
+            adb pull /data/local/tmp/s2.png s2.png
             python3 -c "from PIL import Image; im=Image.open('s2.png').convert('RGB'); im.thumbnail((800,800)); im.save('t2.jpg', quality=70)"
             echo "=== PICKER BASE64 BEGIN"; base64 -w 0 t2.jpg; echo; echo "=== PICKER BASE64 END"
+            adb shell input tap 90 215
+            sleep 6
+            adb shell screencap -p /data/local/tmp/s3.png
+            adb pull /data/local/tmp/s3.png s3.png
+            python3 -c "from PIL import Image; im=Image.open('s3.png').convert('RGB'); im.thumbnail((800,800)); im.save('t3.jpg', quality=70)"
+            echo "=== PICKED BASE64 BEGIN"; base64 -w 0 t3.jpg; echo; echo "=== PICKED BASE64 END"
             echo "=== PICKER LOG"; adb logcat -d | grep -iE "FATAL|AndroidRuntime|DocumentsUI|ActivityTaskManager: START" | tail -20
