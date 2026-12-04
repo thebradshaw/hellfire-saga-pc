@@ -134,6 +134,12 @@ static int rt_mem(TCCState *s1, int size)
     ptr_diff = (char*)prw - (char*)ptr; /* = size; */
     //printf("map %p %p %p\n", ptr, prw, (void*)ptr_diff);
     size *= 2;
+#elif CONFIG_RUNMEM_MMAP
+    /* hellfire-saga-pc: page-aligned anonymous memory of its own, so that
+       making it executable never touches malloc's pages (Android). */
+    ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (ptr == MAP_FAILED)
+        return tcc_error_noabort("tccrun: could not map memory");
 #elif CONFIG_RUNMEM_VIRTUALALLOC
     /* always page-aligned */
     ptr = VirtualAlloc(NULL, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -199,6 +205,8 @@ ST_FUNC void tcc_run_free(TCCState *s1)
 #endif
     size = s1->run_size;
 #ifdef CONFIG_SELINUX
+    munmap(ptr, size);
+#elif CONFIG_RUNMEM_MMAP
     munmap(ptr, size);
 #elif CONFIG_RUNMEM_VIRTUALALLOC
     VirtualFree(ptr, size, MEM_RELEASE);

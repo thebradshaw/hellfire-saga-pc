@@ -1,5 +1,6 @@
 #include "video.h"
 #include "settings.h"
+#include "touch.h"
 
 static SDL_Window   *window;
 static SDL_Renderer *renderer;
@@ -208,6 +209,7 @@ void video_present_crt(const uint32_t *px, int w, int h, int pitch_bytes, int sc
       build_crt(w, h, crt);
       if (crt_tex) SDL_RenderCopy(renderer, crt_tex, NULL, &dst);
     }
+    touch_draw(renderer, out_w, out_h);   /* on-screen controls, while playing */
     SDL_RenderPresent(renderer);
   }
 }

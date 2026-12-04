@@ -138,6 +138,9 @@ int gfx_text_wrapped(Canvas *c, int x, int y, int max_w, const char *s, int scal
 
 /* ---- images ---------------------------------------------------------------- */
 
+#include <stdio.h>
+#include "hf_file.h"
+
 #define STBI_ONLY_PNG
 #define STBI_ONLY_JPEG
 #define STBI_NO_STDIO_FAIL_REASON
@@ -155,8 +158,10 @@ int gfx_text_wrapped(Canvas *c, int x, int y, int max_w, const char *s, int scal
 int image_load(Image *img, const char *path)
 {
   int w, h, n, i;
-  unsigned char *data = stbi_load(path, &w, &h, &n, 4);
+  FILE *f = hf_fopen(path, "rb");   /* UTF-8 paths, and APK assets on Android */
+  unsigned char *data = f ? stbi_load_from_file(f, &w, &h, &n, 4) : NULL;
   memset(img, 0, sizeof(*img));
+  if (f) fclose(f);
   if (!data) return 0;
   img->px = (uint32_t *)malloc((size_t)w * h * 4);
   if (!img->px) { stbi_image_free(data); return 0; }
@@ -224,9 +229,6 @@ void image_free(Image *img)
 }
 
 /* ---- baked gothic fonts ------------------------------------------------- */
-
-#include <stdio.h>
-#include "hf_file.h"
 
 int font_load(Font *f, const char *path_no_ext)
 {

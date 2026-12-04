@@ -19,6 +19,7 @@
 #include "interp.h"
 #include "native.h"
 #include "hf_file.h"
+#include "touch.h"
 
 #define WIDE_EXTRA_COLUMNS  10   /* 320 + 10*8 = 400 pixels */
 #define MANIA_EXTRA_COLUMNS 13   /* 320 + 13*8 = 424 pixels, and 240 lines: Sonic Mania's picture */
@@ -140,7 +141,7 @@ static Canvas snapshot_frame(void)
 static void run_one_frame(void)
 {
   int n;
-  emu_set_pad(controls_pad());
+  emu_set_pad(controls_pad() | touch_pad());
   n = emu_run_frame(sound);
   audio_push(sound, n, settings.volume);
   gamefx_frame();
@@ -204,6 +205,11 @@ int main(int argc, char **argv)
   int locked_every = 0;
   int mid_left = 0;          /* 120 FPS: refreshes left to show the in-between frame */
 
+#ifdef __ANDROID__
+  /* Back is the pause / back key, and phones play sideways. */
+  SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
   if (SDL_Init(SDL_INIT_EVENTS | SDL_INIT_TIMER) < 0)
   {
     fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -218,8 +224,13 @@ int main(int argc, char **argv)
   }
   audio_open(EMU_SAMPLE_RATE);
   controls_init();
-
+#ifdef __ANDROID__
+  touch_init(1);
+  base_path = SDL_strdup("");   /* the art is inside the APK: relative paths */
+#else
+  touch_init(0);
   base_path = SDL_GetBasePath();
+#endif
   {
     char icon_path[1200];
     Image icon;
@@ -245,11 +256,26 @@ int main(int argc, char **argv)
 
     while (SDL_PollEvent(&e))
     {
-      MenuAction a = controls_event(&e);
+      MenuAction a = controls_event(&e), touched = touch_event(&e);
       LauncherResult mouse_result = LAUNCH_NONE;
       PauseResult mouse_pause = PAUSE_NONE;
 
       if (e.type == SDL_QUIT) running = 0;
+      if (touched != MENU_NONE && mode == MODE_GAME) a = touched;   /* the pause button */
+
+      /* Phones: the app can be closed any time once it's in the
+         background, so pause and save now. */
+      if (e.type == SDL_APP_WILLENTERBACKGROUND || e.type == SDL_APP_TERMINATING)
+      {
+        if (mode == MODE_GAME)
+        {
+          mode = MODE_PAUSED;
+          pause_open();
+          audio_pause(1);
+        }
+        emu_save_sram();
+        settings_save();
+      }
 
       if (e.type == SDL_DROPFILE)
       {
@@ -294,6 +320,15 @@ int main(int argc, char **argv)
           switch (mouse_result != LAUNCH_NONE ? mouse_result : launcher_event(a))
           {
             case LAUNCH_PLAY:
+#ifdef __ANDROID__
+              /* Building the native code takes a few seconds on a phone. */
+              if (launcher_rom_ready())
+              {
+                gfx_clear(&launcher, RGB(0, 0, 0));
+                gfx_text_centered(&launcher, LAUNCHER_W / 2, LAUNCHER_H / 2 - 8, "Loading...", 2, RGB(240, 222, 210));
+                video_present(launcher.px, launcher.w, launcher.h, launcher.pitch * 4, SCALE_FIT);
+              }
+#endif
               if (launcher_rom_ready() && start_game())
               {
                 mode = MODE_GAME;
@@ -352,6 +387,8 @@ int main(int argc, char **argv)
           break;
       }
     }
+
+    touch_set_playing(mode == MODE_GAME);
 
     /* Show the mouse pointer in the menus, hide it while playing. */
     {

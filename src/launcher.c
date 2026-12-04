@@ -4,6 +4,9 @@
 #include "romcheck.h"
 #include "settings.h"
 #include "soundtrack.h"
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 
 /* Palette pulled from the HellFire Saga title screen. */
 #define COL_BG_TOP    RGB(26, 6, 14)
@@ -80,7 +83,15 @@ int launcher_rom_ready(void) { return rom.status == ROM_OK; }
 void launcher_offer_rom(const char *path)
 {
   RomCheck c;
+  char kept[1024];
   romcheck_file(path, &c);
+#ifdef __ANDROID__
+  /* Android: path is our copy of the picked file. Keep it if it's right. */
+  if (c.status == ROM_OK && android_keep_rom(path, kept, sizeof(kept))) path = kept;
+  else if (c.status != ROM_OK) android_drop_rom(path);
+#else
+  (void)kept;
+#endif
   if (c.status == ROM_OK)
   {
     snprintf(settings.rom_path, sizeof(settings.rom_path), "%s", path);
@@ -168,6 +179,9 @@ LauncherResult launcher_event(MenuAction a)
   {
     case SCR_SETUP:
       if (a == MENU_PAUSE || a == MENU_BACK) return LAUNCH_QUIT;
+#ifdef __ANDROID__
+      if (a == MENU_OK) android_pick_rom();
+#endif
       break;
 
     case SCR_MAIN:
@@ -327,6 +341,10 @@ static int paragraph(Canvas *c, int y, const char *s, uint32_t col)
   return gfx_font_wrapped(c, &f_body, CENTER_X, y, COLUMN_W, s, col);
 }
 
+#ifdef __ANDROID__
+static struct { int x, y, w, h; } pick_button;
+#endif
+
 static void draw_setup(Canvas *c)
 {
   int y = CONTENT_Y;
@@ -337,13 +355,30 @@ static void draw_setup(Canvas *c)
                       "HellFire Saga v2.11 ROM, already patched.", COL_TEXT) + 8;
   y = paragraph(c, y, "1. Patch your own Sonic 3 ROM with the HellFire Saga v2.11 patch, "
                       "using any patching tool.", COL_TEXT) + 2;
+#ifdef __ANDROID__
+  y = paragraph(c, y, "2. Put the patched .gen or .bin file on this device, then tap "
+                      "Choose ROM and pick it.", COL_TEXT) + 2;
+  y = paragraph(c, y, "3. We check it and keep a copy for the app.", COL_TEXT) + 10;
+
+  /* The button that opens Android's file picker. */
+  pick_button.w = 280; pick_button.h = 40;
+  pick_button.x = CENTER_X - pick_button.w / 2; pick_button.y = y;
+  draw_selection(c, y, pick_button.h, pick_button.w);
+  gfx_font_centered(c, &f_title, CENTER_X, y + 2, "Choose ROM", COL_ACCENT);
+  y += pick_button.h + 10;
+#else
   y = paragraph(c, y, "2. Drag the patched .gen or .bin file onto this window.", COL_TEXT) + 2;
   y = paragraph(c, y, "3. We check it and remember where it is.", COL_TEXT) + 10;
+#endif
 
   if (rom.status != ROM_MISSING || notice[0])
     paragraph(c, y, notice[0] ? notice : romcheck_advice(rom.status), COL_BAD);
 
+#ifdef __ANDROID__
+  draw_hint(c, "Back: quit");
+#else
   draw_hint(c, "Esc: quit");
+#endif
 }
 
 static void draw_options(Canvas *c)
@@ -548,6 +583,11 @@ LauncherResult launcher_mouse(int x, int y, int button)
       break;
 
     case SCR_SETUP:
+#ifdef __ANDROID__
+      if (button == 1 && x >= pick_button.x && x < pick_button.x + pick_button.w &&
+          y >= pick_button.y && y < pick_button.y + pick_button.h)
+        android_pick_rom();
+#endif
       break;
   }
   return LAUNCH_NONE;

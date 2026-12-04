@@ -47,20 +47,36 @@ endif()
 # ---------------------------------------------------------------------------
 # SDL2
 # ---------------------------------------------------------------------------
-find_package(SDL2 REQUIRED)
+# HELLFIRE_BUILD_GAME=OFF builds only the command-line tools (no SDL2), for
+# example to check the native code on another CPU. On Android, SDL2 is built
+# from source along with the game (see android/).
+option(HELLFIRE_BUILD_GAME "Build the game (needs SDL2)" ON)
+if(ANDROID)
+  if(NOT HF_SDL2_SOURCE_DIR)
+    message(FATAL_ERROR "Set HF_SDL2_SOURCE_DIR to SDL2's source tree")
+  endif()
+  # Built as libSDL2.so, which SDL's Java activity loads before libmain.so.
+  add_subdirectory(${HF_SDL2_SOURCE_DIR} ${CMAKE_BINARY_DIR}/SDL2)
+elseif(HELLFIRE_BUILD_GAME)
+  find_package(SDL2 REQUIRED)
+endif()
 
 # ---------------------------------------------------------------------------
 # TinyCC (LGPL 2.1, see third_party/tinycc): compiles the recompiled C in
-# memory on the player's PC. Built as its own library for x86-64; the target
-# (Linux ELF or Windows PE) follows the host. Elsewhere the game falls back to
-# the emulated CPU.
+# memory on the player's machine. Built as its own library for x86-64 and
+# ARM64 (Android phones); the target (Linux ELF or Windows PE, ARM64 or
+# x86-64) follows the host. Elsewhere the game falls back to the emulated CPU.
 # ---------------------------------------------------------------------------
 set(HF_TCC_LIB "")
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64|aarch64|arm64|ARM64")
   add_library(libtcc STATIC third_party/tinycc/libtcc.c)
   target_include_directories(libtcc PUBLIC ${CMAKE_SOURCE_DIR}/third_party/tinycc)
   target_compile_definitions(libtcc PRIVATE ONE_SOURCE=1 CONFIG_TCC_PREDEFS=1
     CONFIG_TCC_BACKTRACE=0 CONFIG_TCC_BCHECK=0 CONFIG_TCC_SEMLOCK=0)
+  if(ANDROID OR CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
+    # Code goes in its own mmap'd pages, never in malloc's (see HELLFIRE.md).
+    target_compile_definitions(libtcc PRIVATE CONFIG_RUNMEM_MMAP=1)
+  endif()
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(libtcc PRIVATE -O2 -fno-strict-aliasing -w)
   endif()
@@ -95,14 +111,14 @@ include_directories(${CMAKE_BINARY_DIR}/generated)
 # ---------------------------------------------------------------------------
 # The game executable
 # ---------------------------------------------------------------------------
+if(HELLFIRE_BUILD_GAME)
 set(HELLFIRE_RESOURCES "")
 if(WIN32)
   enable_language(RC)
   set(HELLFIRE_RESOURCES src/hellfire.rc)
 endif()
 
-add_executable(hellfire WIN32
-  ${HELLFIRE_RESOURCES}
+set(HELLFIRE_GAME_SOURCES
   src/main.c
   src/emu.c
   src/audio.c
@@ -118,13 +134,21 @@ add_executable(hellfire WIN32
   src/gamefx.c
   src/soundtrack.c
   src/interp.c
+  src/touch.c
   ${HF_RECOMP_SOURCES})
+if(ANDROID)
+  # SDL's Java activity loads the game as libmain.so.
+  add_library(hellfire SHARED ${HELLFIRE_GAME_SOURCES} src/android.c)
+  set_target_properties(hellfire PROPERTIES OUTPUT_NAME main)
+else()
+  add_executable(hellfire WIN32 ${HELLFIRE_RESOURCES} ${HELLFIRE_GAME_SOURCES})
+endif()
 
 target_link_libraries(hellfire PRIVATE gpgx ${HF_TCC_LIB})
 if(UNIX)
   target_link_libraries(hellfire PRIVATE ${CMAKE_DL_LIBS})
 endif()
-if(TARGET SDL2::SDL2main)
+if(TARGET SDL2::SDL2main AND NOT ANDROID)
   target_link_libraries(hellfire PRIVATE SDL2::SDL2main)
 endif()
 if(TARGET SDL2::SDL2-static AND HELLFIRE_STATIC_SDL)
@@ -135,7 +159,10 @@ endif()
 if(UNIX)
   target_link_libraries(hellfire PRIVATE m)
 endif()
-if(UNIX AND NOT APPLE)
+if(ANDROID)
+  target_link_libraries(hellfire PRIVATE android log)
+endif()
+if(UNIX AND NOT APPLE AND NOT ANDROID)
   # Look for a bundled libSDL2 next to the executable first, so a zip
   # build runs even where SDL2 isn't installed.
   set_target_properties(hellfire PROPERTIES BUILD_RPATH "\$ORIGIN" INSTALL_RPATH "\$ORIGIN")
@@ -154,11 +181,16 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(hellfire PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-# Launcher art sits next to the executable.
+# Launcher art sits next to the executable (on Android, in the APK).
+if(NOT ANDROID)
 add_custom_command(TARGET hellfire POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
           ${CMAKE_SOURCE_DIR}/assets $<TARGET_FILE_DIR:hellfire>/assets)
+endif()
 
+endif()
+
+if(NOT ANDROID)
 # Headless smoke test: boots a ROM for a few seconds and saves a screenshot.
 add_executable(hellfire_smoketest tools/smoketest.c src/emu.c src/sha1.c src/romcheck.c src/hf_file.c src/widescreen.c src/gamefx.c ${HF_RECOMP_SOURCES})
 target_link_libraries(hellfire_smoketest PRIVATE gpgx ${HF_TCC_LIB})
@@ -186,6 +218,8 @@ if(UNIX AND NOT APPLE)
   add_executable(hellfire_recomp_fuzz tools/recomp_fuzz.c src/native.c
     src/recomp/m68kdec.c src/recomp/gen68k.c)
   target_link_libraries(hellfire_recomp_fuzz PRIVATE gpgx m ${CMAKE_DL_LIBS})
+endif()
+
 endif()
 
 foreach(t hellfire hellfire_smoketest hellfire_recomp_check hellfire_recomp_fuzz hellfire_interp_check)

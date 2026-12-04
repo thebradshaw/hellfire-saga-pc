@@ -26,7 +26,11 @@ static void defaults(void)
   settings.widescreen = SCREEN_MANIA;
   settings.fullscreen = 0;
   settings.vsync      = 1;
+#ifdef __ANDROID__
+  settings.scale_mode = SCALE_FIT;       /* phone screens: as big as it goes */
+#else
   settings.scale_mode = SCALE_INTEGER;
+#endif
   settings.volume     = 100;
   settings.fps120     = 0;
   settings.invincible = 0;
