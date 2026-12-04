@@ -118,6 +118,15 @@ jobs:
           Copy-Item third_party/gpgx-wide/LICENSE.txt dist/hellfire-saga-xbox/
           Copy-Item third_party/tinycc/COPYING dist/hellfire-saga-xbox/TinyCC-COPYING.txt
           Get-ChildItem -Recurse dist
+      - name: Show package contents
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem dist/hellfire-saga-xbox -Filter *.msix,*.appx | Select-Object -First 1
+          if (-not $msix) { $msix = Get-ChildItem dist/hellfire-saga-xbox | Where-Object { $_.Extension -in '.msix','.appx' } | Select-Object -First 1 }
+          Copy-Item $msix.FullName pkg.zip
+          Expand-Archive pkg.zip pkg
+          Get-ChildItem -Recurse -File pkg | ForEach-Object { $_.FullName.Substring((Resolve-Path pkg).Path.Length) }
+          Get-Content pkg/AppxManifest.xml
       - uses: actions/upload-artifact@v4
         with:
           name: hellfire-saga-xbox-uwp-experimental
