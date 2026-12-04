@@ -83,14 +83,14 @@ jobs:
         shell: pwsh
         run: |
           cmake -B build-uwp -G "Visual Studio 17 2022" -A x64 `
-            -DCMAKE_SYSTEM_NAME=WindowsStore -DCMAKE_SYSTEM_VERSION=10.0 `
+            "-DCMAKE_SYSTEM_NAME=WindowsStore" "-DCMAKE_SYSTEM_VERSION=10.0" `
             "-DHF_SDL2_SOURCE=$env:GITHUB_WORKSPACE/SDL2-$env:SDL_VERSION"
       - name: Build and pack
         shell: pwsh
         run: |
           cmake --build build-uwp --config Release --target hellfire -- /m `
-            /p:AppxPackageSigningEnabled=false /p:GenerateAppxPackageOnBuild=true `
-            /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxBundle=Never `
+            "/p:AppxPackageSigningEnabled=false" "/p:GenerateAppxPackageOnBuild=true" `
+            "/p:UapAppxPackageBuildMode=SideloadOnly" "/p:AppxBundle=Never" `
             "/p:AppxPackageDir=$env:GITHUB_WORKSPACE/AppPackages/"
       - name: Sign with a test certificate
         shell: pwsh
