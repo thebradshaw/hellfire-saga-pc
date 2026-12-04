@@ -3,10 +3,13 @@
      certificate the Build workflow signs the package with. -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-  IgnorableNamespaces="uap">
+  IgnorableNamespaces="uap mp">
 
   <Identity Name="HellFireSagaPC.Experimental" Publisher="CN=HellFireSagaPC" Version="1.2.0.0" />
+  <!-- Required by the packaging tools; unused (no phone). -->
+  <mp:PhoneIdentity PhoneProductId="6c3d1a52-4f0e-4c8e-9a7a-2f1d5b0e8c11" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
 
   <Properties>
     <DisplayName>Sonic the HellFire Saga (experimental)</DisplayName>
