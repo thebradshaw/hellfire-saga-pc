@@ -269,7 +269,7 @@ void touch_draw(SDL_Renderer *r, int out_w, int out_h)
   uint16_t held;
   int i;
   const SDL_Color base = { 255, 255, 255, 46 }, lit = { 255, 255, 255, 120 };
-  const SDL_Color ink = { 255, 255, 255, 150 }, dark = { 0, 0, 0, 60 };
+  const SDL_Color ink = { 255, 255, 255, 150 }, arms = { 255, 255, 255, 50 };
   static const uint16_t abc[3] = { EMU_BTN_A, EMU_BTN_B, EMU_BTN_C };
 
   if (out_w > 0 && out_h > 0) { screen_w = out_w; screen_h = out_h; }
@@ -282,8 +282,8 @@ void touch_draw(SDL_Renderer *r, int out_w, int out_h)
   {
     float cx = l.dpad.x, cy = l.dpad.y, R = l.dpad.r, arm = R * 0.36f;
     fill_circle(r, cx, cy, R, base);
-    fill_rect(r, cx - arm / 2, cy - R * 0.85f, arm, R * 1.7f, dark);
-    fill_rect(r, cx - R * 0.85f, cy - arm / 2, R * 1.7f, arm, dark);
+    fill_rect(r, cx - arm / 2, cy - R * 0.85f, arm, R * 1.7f, arms);
+    fill_rect(r, cx - R * 0.85f, cy - arm / 2, R * 1.7f, arm, arms);
     if (held & EMU_BTN_UP)    fill_rect(r, cx - arm / 2, cy - R * 0.85f, arm, R * 0.85f - arm / 2, lit);
     if (held & EMU_BTN_DOWN)  fill_rect(r, cx - arm / 2, cy + arm / 2, arm, R * 0.85f - arm / 2, lit);
     if (held & EMU_BTN_LEFT)  fill_rect(r, cx - R * 0.85f, cy - arm / 2, R * 0.85f - arm / 2, arm, lit);

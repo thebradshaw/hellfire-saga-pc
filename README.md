@@ -22,6 +22,8 @@ A fan project, not affiliated with or endorsed by SEGA or the HellFire Saga team
 
 The download buttons always get the latest release; older ones are on the [releases page](../../releases). The Linux build needs SDL2 (`sudo apt install libsdl2-2.0-0`).
 
+**Android (experimental):** `hellfire-saga-android-experimental.apk` on the [releases page](../../releases), or from a build's **Artifacts**. See [Android](#android-experimental).
+
 | | |
 |---|---|
 | ![The launcher, with art by SAWhane](docs/screenshots/launcher.png) | ![The title screen](docs/screenshots/title.png) |
@@ -153,6 +155,50 @@ frames, as before. That costs half a frame of delay (about 8 ms) and about
 # in-between frames for a zone, scripted input: level cells checked against
 # the frames before and after, and game frames identical with them off
 HIDE_SPRITES=1 ./build/hellfire_interp_check HellfireSaga.gen out 13 0101 "W30,R200,DC40,W1,RC300"
+```
+
+## Android (experimental)
+
+The same C game, built for Android phones and tablets (ARM64, and x86-64 for
+emulators and Chromebooks; Android 5.0 or newer). Everything is shared with
+the PC version: Mania mode, boss bars, the soundtrack player, 120 FPS mode
+and the native code.
+
+- **ROM:** on first start, tap **Choose ROM** and pick the patched `.gen` or
+  `.bin` file in Android's file picker. The app checks it and keeps its own
+  copy; nothing is ever downloaded.
+- **Touch controls:** D-pad bottom left, A/B/C bottom right, Start top right,
+  pause top left. They hide when a controller is used and come back on a
+  touch. **Controllers:** any pad Android knows (Xbox, PlayStation, Switch
+  Pro, most Bluetooth pads), same buttons as on PC. **Back** pauses.
+- **Native code:** TinyCC's ARM64 backend compiles the recompiled C on the
+  phone when you press Play (a few seconds), into memory the app marks as
+  code, the way JIT compilers do. Checked with `hellfire_recomp_check` on
+  ARM64 (under `qemu-aarch64`): 3,000 frames identical to the interpreter in
+  all three screen sizes. If it ever fails, the game says so under
+  Options → Game code and runs on the emulated 68000.
+- Going to the home screen pauses the game and saves.
+
+**Building the APK** needs the Android SDK and NDK, JDK 17, Gradle 8 and
+SDL2's source release:
+
+```sh
+curl -LO https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz
+tar xzf SDL2-2.30.9.tar.gz -C android && mv android/SDL2-2.30.9 android/SDL2
+cd android && gradle assembleRelease
+# app/build/outputs/apk/release/app-release.apk
+```
+
+The game is `libmain.so`, started by SDL's Java activity; the only Java of
+our own (`HellfireActivity`) opens the file picker. **Checking the native
+code on ARM64** without a phone:
+
+```sh
+sudo apt install gcc-aarch64-linux-gnu qemu-user
+cmake -B build-a64 -DHELLFIRE_BUILD_GAME=OFF -DCMAKE_SYSTEM_NAME=Linux \
+  -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc
+cmake --build build-a64 -j
+qemu-aarch64 -L /usr/aarch64-linux-gnu build-a64/hellfire_recomp_check HellfireSaga.gen 3000 13
 ```
 
 ## How it fits together
