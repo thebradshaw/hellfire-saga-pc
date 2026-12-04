@@ -11,36 +11,33 @@ FILE *hf_fopen(const char *utf8_path, const char *mode)
   return _wfopen(wpath, wmode);
 }
 #elif defined(__ANDROID__)
+#include <unistd.h>
 #include <SDL.h>
 
-/* The launcher art is inside the APK, where fopen can't see it. SDL's file
-   reader can (a relative path is an APK asset), so a relative path that
-   fopen can't open is read through SDL, behind a normal FILE. */
-static int rw_read(void *cookie, char *buf, int n)
-{
-  return (int)SDL_RWread((SDL_RWops *)cookie, buf, 1, (size_t)n);
-}
-
-static fpos_t rw_seek(void *cookie, fpos_t offset, int whence)
-{
-  int w = whence == SEEK_CUR ? RW_SEEK_CUR : whence == SEEK_END ? RW_SEEK_END : RW_SEEK_SET;
-  return (fpos_t)SDL_RWseek((SDL_RWops *)cookie, (Sint64)offset, w);
-}
-
-static int rw_close(void *cookie)
-{
-  return SDL_RWclose((SDL_RWops *)cookie);
-}
-
+/* The launcher art is inside the APK, where fopen can't see it. SDL can (a
+   relative path is an APK asset), so a relative path that fopen can't open
+   is read through SDL into a scratch file in the app's folder, which is
+   unlinked at once and handed back open. The files are small. */
 FILE *hf_fopen(const char *utf8_path, const char *mode)
 {
   FILE *f = fopen(utf8_path, mode);
-  SDL_RWops *rw;
+  char tmp[1100];
+  const char *dir;
+  void *data;
+  size_t size = 0;
   if (f || utf8_path[0] == '/' || mode[0] != 'r') return f;
-  rw = SDL_RWFromFile(utf8_path, "rb");
-  if (!rw) return NULL;
-  f = funopen(rw, rw_read, NULL, rw_seek, rw_close);
-  if (!f) SDL_RWclose(rw);
+  data = SDL_LoadFile(utf8_path, &size);
+  dir = SDL_AndroidGetInternalStoragePath();
+  if (!data || !dir) { SDL_free(data); return NULL; }
+  snprintf(tmp, sizeof(tmp), "%s/.asset_%d", dir, (int)getpid());
+  f = fopen(tmp, "w+b");
+  if (f)
+  {
+    unlink(tmp);
+    if (fwrite(data, 1, size, f) != size) { fclose(f); f = NULL; }
+    else rewind(f);
+  }
+  SDL_free(data);
   return f;
 }
 #else
