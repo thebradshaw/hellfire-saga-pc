@@ -61,6 +61,9 @@ jobs:
             echo "=== SCREENSHOT BASE64 BEGIN"; base64 -w 0 t.jpg; echo; echo "=== SCREENSHOT BASE64 END"
             adb shell wm size
             python3 -c "from PIL import Image; w,h=Image.open('s.png').size; s=min(w/800,h/448); print(int(w/2), int(357*s+(h-448*s)/2))" > tap.txt; cat tap.txt
+            head -c 4096 /dev/urandom > notarom.gen && adb push notarom.gen /sdcard/Download/notarom.gen || true
+            adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/notarom.gen || true
+            sleep 3
             adb shell input tap $(cat tap.txt)
             sleep 6
             adb shell screencap -p /data/local/tmp/s2.png
