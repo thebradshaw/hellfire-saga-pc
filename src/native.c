@@ -15,6 +15,10 @@
 #include "native.h"
 #include "emu.h"
 #include "recomp/tcc_build.h"
+#ifdef HF_UWP
+#include "settings.h"
+#include "hf_file.h"
+#endif
 
 typedef int (*RegionFn)(void);
 typedef struct { uint32_t start, len, hash; RegionFn fn; } Region;
@@ -171,6 +175,23 @@ static double now_seconds(void)
   return (double)clock() / CLOCKS_PER_SEC;
 }
 
+/* A scratch file for the generated C. tmpfile() fails where the C runtime
+   may not write to its temp folder (UWP apps): then use one in the
+   settings folder, deleted when closed. */
+static FILE *open_scratch(void)
+{
+  FILE *f = tmpfile();
+#ifdef HF_UWP
+  if (!f)
+  {
+    char path[1200];
+    snprintf(path, sizeof(path), "%snative_build.tmp", settings_dir());
+    f = hf_fopen(path, "w+bD");   /* D: deleted when closed */
+  }
+#endif
+  return f;
+}
+
 /* growable memory "file" for the generated C */
 int native_start(const uint32_t *extra, size_t n_extra, NativeInfo *info)
 {
@@ -205,7 +226,7 @@ int native_start(const uint32_t *extra, size_t n_extra, NativeInfo *info)
   native_layout(&cfg.layout);
 
   t0 = now_seconds();
-  tmp = tmpfile();
+  tmp = open_scratch();
   if (!tmp) { free(rom); snprintf(info->error, sizeof(info->error), "no temp file"); return 0; }
   if (gen68k_write(&cfg, tmp, &st) != 0)
   {
