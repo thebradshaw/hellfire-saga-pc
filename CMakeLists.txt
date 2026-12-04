@@ -176,7 +176,9 @@ endif()
 if(HF_UWP)
   target_compile_definitions(hellfire PRIVATE HF_UWP)
   target_link_libraries(hellfire PRIVATE SDL2-static)
-  set_target_properties(hellfire PROPERTIES VS_GLOBAL_AppxPackage true)
+  # Runs on Windows 10 1809 and later, and on every current Xbox system.
+  set_target_properties(hellfire PROPERTIES VS_GLOBAL_AppxPackage true
+                        VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION 10.0.17763.0)
   # UWP apps use the DLL C runtime (msvcrt + vccorlib), never the static one.
   target_link_options(hellfire PRIVATE /NODEFAULTLIB:LIBCMT)
 elseif(TARGET SDL2::SDL2main)
