@@ -10,6 +10,10 @@ env:
 jobs:
   emulator:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [21, 34]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -35,7 +39,7 @@ jobs:
       - run: pip install pillow
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -55,3 +59,12 @@ jobs:
             echo "=== APP LOG"; adb logcat -d | grep -iE "SDL|hellfire|FATAL|AndroidRuntime|libc  |DEBUG  " | tail -60
             python3 -c "from PIL import Image; im=Image.open('s.png').convert('RGB'); im.thumbnail((800,800)); im.save('t.jpg', quality=70); print(im.size)"
             echo "=== SCREENSHOT BASE64 BEGIN"; base64 -w 0 t.jpg; echo; echo "=== SCREENSHOT BASE64 END"
+            adb shell wm size
+            python3 -c "from PIL import Image; w,h=Image.open('s.png').size; s=min(w/800,h/448); print(int(w/2), int(357*s+(h-448*s)/2))" > tap.txt; cat tap.txt
+            adb shell input tap $(cat tap.txt)
+            sleep 6
+            adb shell screencap -p /sdcard/s2.png
+            adb pull /sdcard/s2.png s2.png
+            python3 -c "from PIL import Image; im=Image.open('s2.png').convert('RGB'); im.thumbnail((800,800)); im.save('t2.jpg', quality=70)"
+            echo "=== PICKER BASE64 BEGIN"; base64 -w 0 t2.jpg; echo; echo "=== PICKER BASE64 END"
+            echo "=== PICKER LOG"; adb logcat -d | grep -iE "FATAL|AndroidRuntime|DocumentsUI|ActivityTaskManager: START" | tail -20

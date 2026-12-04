@@ -24,7 +24,11 @@ static void defaults(void)
 {
   memset(&settings, 0, sizeof(settings));
   settings.widescreen = SCREEN_MANIA;
+#ifdef __ANDROID__
+  settings.fullscreen = 1;
+#else
   settings.fullscreen = 0;
+#endif
   settings.vsync      = 1;
 #ifdef __ANDROID__
   settings.scale_mode = SCALE_FIT;       /* phone screens: as big as it goes */
@@ -69,6 +73,9 @@ void settings_load(void)
     else if (!strcmp(line, "volume"))     settings.volume     = SDL_clamp(atoi(val), 0, 100);
   }
   fclose(f);
+#ifdef __ANDROID__
+  settings.fullscreen = 1;   /* phones: always the whole screen */
+#endif
 }
 
 void settings_save(void)

@@ -296,10 +296,22 @@ int main(int argc, char **argv)
 
       if (a == MENU_FULLSCREEN)
       {
+#ifndef __ANDROID__
         settings.fullscreen = !settings.fullscreen;
+#endif
         video_set_fullscreen(settings.fullscreen);
         settings_save();
         continue;
+      }
+
+      /* Touch screens: a finger dragged up or down scrolls the launcher's
+         lists (the soundtrack), like a mouse wheel. */
+      if (mode == MODE_LAUNCHER && e.type == SDL_FINGERMOTION)
+      {
+        static float drag;
+        drag += e.tfinger.dy * 16.0f;   /* a row is about a sixteenth of the screen */
+        while (drag >= 1.0f)  { launcher_drag(+1); drag -= 1.0f; }
+        while (drag <= -1.0f) { launcher_drag(-1); drag += 1.0f; }
       }
 
       /* The mouse works the launcher and the pause menu. */
