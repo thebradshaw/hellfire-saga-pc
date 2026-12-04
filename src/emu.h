@@ -35,6 +35,10 @@ int emu_load(const char *rom_path, const char *sram_path, int extra_columns);
    Call after emu_load; the split can change from frame to frame. */
 void emu_set_extra_lines(int above, int below);
 
+/* Writes battery save data now (if the game uses any), e.g. when a phone
+   puts the app in the background, where it may be closed without notice. */
+void emu_save_sram(void);
+
 /* Writes battery save data (if the game uses any) and frees the core. */
 void emu_unload(void);
 

@@ -11,4 +11,9 @@
 void *tcc_build(const char *source, void **init_fn, char *err, size_t err_size);
 void  tcc_build_free(void *handle);
 
+/* Builds and runs a tiny function that also calls back into the game
+   (memcpy): checks that this machine lets us compile and run code in
+   memory. Returns 1 if it worked; msg says what happened. */
+int tcc_build_selftest(char *msg, size_t n);
+
 #endif

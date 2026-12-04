@@ -87,12 +87,20 @@ const char *romcheck_advice(RomStatus s)
     case ROM_OK:
       return "All set. This is HellFire Saga v2.11.";
     case ROM_MISSING:
+#ifdef __ANDROID__
+      return "That file could not be read. Tap Choose ROM to pick it again.";
+#else
       return "That file could not be opened. Drag your ROM onto this window.";
+#endif
     case ROM_NOT_GENESIS:
       return "That isn't a Sega Genesis ROM. Use your patched .gen or .bin file.";
     case ROM_UNPATCHED_S3:
       return "This looks like an unpatched Sonic ROM. Apply the HellFire Saga v2.11 "
+#ifdef __ANDROID__
+             "patch to it first, then choose the patched file.";
+#else
              "patch to it first, then drag the patched file here.";
+#endif
     case ROM_SMD_FORMAT:
       return "This is an .smd dump. Convert it to .bin/.gen, then patch it.";
     default:
