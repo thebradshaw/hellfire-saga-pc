@@ -89,7 +89,18 @@ jobs:
         working-directory: android
         env:
           HF_VERSION_NAME: ${{ inputs.release || github.ref_name }}-experimental
-        run: gradle --no-daemon assembleRelease
+          # Optional: a fixed signing key, so a new build installs over the
+          # old one. Without these secrets the APK gets a fresh debug key.
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          HF_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HF_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HF_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export HF_KEYSTORE="$RUNNER_TEMP/release.jks"
+          fi
+          gradle --no-daemon assembleRelease
       - name: Package
         run: |
           mkdir -p dist
