@@ -16,7 +16,6 @@
 
 #ifdef _MSC_VER
 #define strncasecmp _strnicmp
-#define INLINE static __inline   /* the core's default is GCC's __inline__ */
 #endif
 
 #define MAX_INPUTS 8

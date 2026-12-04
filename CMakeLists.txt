@@ -16,6 +16,8 @@ if(WINDOWS_STORE)
   # UWP projects turn on /sdl, which makes the C runtime's "unsafe" warnings
   # errors in the vendored code.
   add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+  # The core writes GCC's __inline__ in places; MSVC spells it __inline.
+  add_compile_definitions(__inline__=__inline)
   add_compile_options(/sdl-)
 endif()
 
