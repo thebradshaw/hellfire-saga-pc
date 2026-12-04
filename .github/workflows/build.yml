@@ -121,8 +121,7 @@ jobs:
       - name: Show package contents
         shell: pwsh
         run: |
-          $msix = Get-ChildItem dist/hellfire-saga-xbox -Filter *.msix,*.appx | Select-Object -First 1
-          if (-not $msix) { $msix = Get-ChildItem dist/hellfire-saga-xbox | Where-Object { $_.Extension -in '.msix','.appx' } | Select-Object -First 1 }
+          $msix = Get-ChildItem dist/hellfire-saga-xbox | Where-Object { $_.Extension -in '.msix','.appx' } | Select-Object -First 1
           Copy-Item $msix.FullName pkg.zip
           Expand-Archive pkg.zip pkg
           Get-ChildItem -Recurse -File pkg | ForEach-Object { $_.FullName.Substring((Resolve-Path pkg).Path.Length) }
