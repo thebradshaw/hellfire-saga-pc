@@ -13,6 +13,10 @@ endif()
 set(HF_UWP OFF)
 if(WINDOWS_STORE)
   set(HF_UWP ON)
+  # UWP projects turn on /sdl, which makes the C runtime's "unsafe" warnings
+  # errors in the vendored code.
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+  add_compile_options(/sdl-)
 endif()
 
 # ---------------------------------------------------------------------------
