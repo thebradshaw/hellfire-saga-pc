@@ -98,6 +98,11 @@ void launcher_offer_rom(const char *path)
   }
 }
 
+void launcher_set_notice(const char *s)
+{
+  snprintf(notice, sizeof(notice), "%s", s);
+}
+
 /* ---- menus ---------------------------------------------------------------- */
 
 char launcher_native_status[64];
@@ -138,7 +143,11 @@ static LauncherResult change_option(int i, int dir)
   switch (i)
   {
     case 0: settings.widescreen = (settings.widescreen + dir + SCREEN_COUNT) % SCREEN_COUNT; break;
-    case 1: settings.fullscreen = !settings.fullscreen; settings_save(); return LAUNCH_VIDEO_CHANGED;
+    case 1:
+#ifdef HF_UWP
+      return LAUNCH_NONE;   /* always fullscreen on Xbox */
+#endif
+      settings.fullscreen = !settings.fullscreen; settings_save(); return LAUNCH_VIDEO_CHANGED;
     case 2: settings.scale_mode = !settings.scale_mode; break;
     case 3: settings.crt = (settings.crt + dir + CRT_COUNT) % CRT_COUNT; break;
     case 4: settings.fps120 = !settings.fps120; break;
@@ -167,6 +176,9 @@ LauncherResult launcher_event(MenuAction a)
   switch (screen)
   {
     case SCR_SETUP:
+#ifdef HF_UWP
+      if (a == MENU_OK) return LAUNCH_PICK_ROM;
+#endif
       if (a == MENU_PAUSE || a == MENU_BACK) return LAUNCH_QUIT;
       break;
 
@@ -337,13 +349,23 @@ static void draw_setup(Canvas *c)
                       "HellFire Saga v2.11 ROM, already patched.", COL_TEXT) + 8;
   y = paragraph(c, y, "1. Patch your own Sonic 3 ROM with the HellFire Saga v2.11 patch, "
                       "using any patching tool.", COL_TEXT) + 2;
+#ifdef HF_UWP
+  y = paragraph(c, y, "2. Put it on a USB drive (or upload it as LocalState\\rom.gen with "
+                      "the Device Portal), then press A and pick the .gen or .bin file.", COL_TEXT) + 2;
+  y = paragraph(c, y, "3. We check it and keep a copy in this app's own storage.", COL_TEXT) + 10;
+#else
   y = paragraph(c, y, "2. Drag the patched .gen or .bin file onto this window.", COL_TEXT) + 2;
   y = paragraph(c, y, "3. We check it and remember where it is.", COL_TEXT) + 10;
+#endif
 
   if (rom.status != ROM_MISSING || notice[0])
     paragraph(c, y, notice[0] ? notice : romcheck_advice(rom.status), COL_BAD);
 
+#ifdef HF_UWP
+  draw_hint(c, "A: choose ROM file    B: quit");
+#else
   draw_hint(c, "Esc: quit");
+#endif
 }
 
 static void draw_options(Canvas *c)

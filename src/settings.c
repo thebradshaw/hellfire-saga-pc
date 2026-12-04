@@ -32,6 +32,9 @@ static void defaults(void)
   settings.invincible = 0;
   settings.crt        = CRT_OFF;
   settings.native     = 1;
+#ifdef HF_UWP
+  settings.fullscreen = 1;
+#endif
 }
 
 void settings_load(void)
@@ -65,6 +68,9 @@ void settings_load(void)
     else if (!strcmp(line, "volume"))     settings.volume     = SDL_clamp(atoi(val), 0, 100);
   }
   fclose(f);
+#ifdef HF_UWP
+  settings.fullscreen = 1;   /* a console app always fills the TV */
+#endif
 }
 
 void settings_save(void)
