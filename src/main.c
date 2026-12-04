@@ -20,6 +20,7 @@
 #include "native.h"
 #include "hf_file.h"
 #include "touch.h"
+#include "recomp/tcc_build.h"
 
 #define WIDE_EXTRA_COLUMNS  10   /* 320 + 10*8 = 400 pixels */
 #define MANIA_EXTRA_COLUMNS 13   /* 320 + 13*8 = 424 pixels, and 240 lines: Sonic Mania's picture */
@@ -210,6 +211,16 @@ int main(int argc, char **argv)
   SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 #endif
+  /* "--native-selftest": check that native code can be built and run on
+     this machine (used by the Android CI check), then quit. */
+  if (argc > 1 && !strcmp(argv[1], "--native-selftest"))
+  {
+    char msg[300];
+    int ok = tcc_build_selftest(msg, sizeof(msg));
+    SDL_Log("%s", msg);
+    return ok ? 0 : 1;
+  }
+
   if (SDL_Init(SDL_INIT_EVENTS | SDL_INIT_TIMER) < 0)
   {
     fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());

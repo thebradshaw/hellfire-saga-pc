@@ -21,6 +21,14 @@ public class HellfireActivity extends SDLActivity {
     private static final int PICK_ROM = 4242;
     private static final long MAX_ROM_BYTES = 16L << 20;
 
+    /** Command-line arguments for the game, e.g. for a test run:
+        am start -n io.github.thebradshaw.hellfiresaga/.HellfireActivity --es hellfire_args --native-selftest */
+    @Override
+    protected String[] getArguments() {
+        String args = getIntent() != null ? getIntent().getStringExtra("hellfire_args") : null;
+        return args != null && !args.isEmpty() ? args.split(" ") : new String[0];
+    }
+
     /** Called from C (src/android.c). */
     public void pickRom() {
         runOnUiThread(new Runnable() {
