@@ -82,6 +82,10 @@ MenuAction controls_event(const SDL_Event *e)
         case SDL_CONTROLLER_BUTTON_A:          return MENU_OK;
         case SDL_CONTROLLER_BUTTON_B:          return MENU_BACK;
         case SDL_CONTROLLER_BUTTON_GUIDE:      return MENU_PAUSE;
+#ifdef HF_UWP
+        /* On Xbox the Xbox button belongs to the system: View pauses. */
+        case SDL_CONTROLLER_BUTTON_BACK:       return MENU_PAUSE;
+#endif
         default: break;
       }
       break;
@@ -127,7 +131,9 @@ uint16_t controls_pad(void)
     if (SDL_GameControllerGetButton(p, SDL_CONTROLLER_BUTTON_Y))             b |= EMU_BTN_Y;
     if (SDL_GameControllerGetButton(p, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) b |= EMU_BTN_Z;
     if (SDL_GameControllerGetButton(p, SDL_CONTROLLER_BUTTON_START))      b |= EMU_BTN_START;
+#ifndef HF_UWP
     if (SDL_GameControllerGetButton(p, SDL_CONTROLLER_BUTTON_BACK))       b |= EMU_BTN_MODE;
+#endif
 
     ax = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTX);
     ay = SDL_GameControllerGetAxis(p, SDL_CONTROLLER_AXIS_LEFTY);

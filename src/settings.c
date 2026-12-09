@@ -40,6 +40,9 @@ static void defaults(void)
   settings.invincible = 0;
   settings.crt        = CRT_OFF;
   settings.native     = 1;
+#ifdef HF_UWP
+  settings.fullscreen = 1;
+#endif
 }
 
 void settings_load(void)
@@ -73,8 +76,8 @@ void settings_load(void)
     else if (!strcmp(line, "volume"))     settings.volume     = SDL_clamp(atoi(val), 0, 100);
   }
   fclose(f);
-#ifdef __ANDROID__
-  settings.fullscreen = 1;   /* phones: always the whole screen */
+#if defined(__ANDROID__) || defined(HF_UWP)
+  settings.fullscreen = 1;   /* phones and consoles: always the whole screen */
 #endif
 }
 

@@ -19,6 +19,9 @@
 #include "interp.h"
 #include "native.h"
 #include "hf_file.h"
+#ifdef HF_UWP
+#include "uwp/uwp_platform.h"
+#endif
 #include "touch.h"
 #include "recomp/tcc_build.h"
 
@@ -206,6 +209,10 @@ int main(int argc, char **argv)
   int locked_every = 0;
   int mid_left = 0;          /* 120 FPS: refreshes left to show the in-between frame */
 
+#ifdef HF_UWP
+  /* Xbox: B is the "back" button too; keep it from leaving the app. */
+  SDL_SetHint(SDL_HINT_WINRT_HANDLE_BACK_BUTTON, "1");
+#endif
 #ifdef __ANDROID__
   /* Back is the pause / back key, and phones play sideways. */
   SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
@@ -253,6 +260,17 @@ int main(int argc, char **argv)
 
   launcher_refresh_rom();
   if (argc > 1) launcher_offer_rom(argv[1]);
+#ifdef HF_UWP
+  /* No ROM yet: take one already in the app's storage (an earlier pick, or
+     uploaded with the Xbox Device Portal). */
+  if (!launcher_rom_ready())
+  {
+    char local[1100];
+    FILE *f;
+    uwp_local_rom_path(local, sizeof(local));
+    if ((f = hf_fopen(local, "rb")) != NULL) { fclose(f); launcher_offer_rom(local); }
+  }
+#endif
   SDL_EventState(SDL_DROPFILE, SDL_ENABLE);
 
   freq = SDL_GetPerformanceFrequency();
@@ -365,6 +383,11 @@ int main(int argc, char **argv)
               video_set_fullscreen(settings.fullscreen);
               video_set_vsync(settings.vsync);
               break;
+#ifdef HF_UWP
+            case LAUNCH_PICK_ROM:
+              uwp_pick_rom_start();
+              break;
+#endif
             default:
               break;
           }
@@ -411,6 +434,15 @@ int main(int argc, char **argv)
       }
     }
 
+#ifdef HF_UWP
+    if (mode == MODE_LAUNCHER)
+    {
+      char picked[1100];
+      int r = uwp_pick_rom_poll(picked, sizeof(picked));
+      if (r > 0) launcher_offer_rom(picked);
+      else if (r < 0) launcher_set_notice("That file could not be copied. Try another drive or file.");
+    }
+#endif
     touch_set_playing(mode == MODE_GAME);
 
     /* Show the mouse pointer in the menus, hide it while playing. */
