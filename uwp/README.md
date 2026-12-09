@@ -19,8 +19,8 @@ console in its normal retail mode can't install it.
 
 ## Install
 
-1. Download `hellfire-saga-xbox-uwp-experimental` from the
-   [Build workflow](https://github.com/thebradshaw/hellfire-saga-pc/actions/workflows/build.yml)
+1. Download `hellfire-saga-xbox-experimental.zip` from the
+   [latest release](https://github.com/thebradshaw/hellfire-saga-pc/releases/latest)
    and unzip it.
 2. On the Xbox, open **Dev Home** and turn on the **Device Portal**. Open the
    address it shows in a browser on your PC.

@@ -48,6 +48,7 @@ LauncherResult launcher_event(MenuAction a);
    3 = right click (back). wheel: scroll steps, positive = up. */
 LauncherResult launcher_mouse(int x, int y, int button);
 LauncherResult launcher_wheel(int steps);
+void           launcher_drag(int steps);   /* finger drag: scrolls lists only */
 void           launcher_draw(Canvas *c, unsigned ticks);
 
 /* Pause menu, drawn over the frozen game frame. */

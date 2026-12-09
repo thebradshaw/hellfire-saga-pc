@@ -18,6 +18,10 @@
 #define strncasecmp _strnicmp
 #endif
 
+/* The core's checksum, defined in emu.c (the core calls it without a
+   declaration of its own, which newer compilers reject). */
+unsigned long crc32(unsigned long crc, const unsigned char *buf, unsigned int len);
+
 #define MAX_INPUTS 8
 #define MAX_KEYS   8
 #define MAXPATHLEN 1024

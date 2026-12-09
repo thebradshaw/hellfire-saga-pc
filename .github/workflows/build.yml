@@ -70,7 +70,7 @@ jobs:
   xbox-uwp:
     # Experimental Xbox / UWP app, for Xbox Developer Mode (or sideloading
     # on a Windows PC). Signed with a throwaway test certificate made here;
-    # its .cer is in the download. Not part of releases yet.
+    # its .cer is in the download. Released as hellfire-saga-xbox-experimental.zip.
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -131,11 +131,54 @@ jobs:
           name: hellfire-saga-xbox-uwp-experimental
           path: dist/
 
+  android:
+    # Experimental: the same C game as an Android app (APK), with touch
+    # controls. Built with the NDK; SDL2 comes from its source release.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Get SDL2 source
+        run: |
+          curl -sSL -o sdl-src.tgz https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL2-${SDL_VERSION}.tar.gz
+          tar xzf sdl-src.tgz -C android
+          mv android/SDL2-${SDL_VERSION} android/SDL2
+      - name: Build APK
+        working-directory: android
+        env:
+          HF_VERSION_NAME: ${{ inputs.release || github.ref_name }}-experimental
+          # Optional: a fixed signing key, so a new build installs over the
+          # old one. Without these secrets the APK gets a fresh debug key.
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          HF_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HF_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HF_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export HF_KEYSTORE="$RUNNER_TEMP/release.jks"
+          fi
+          gradle --no-daemon assembleRelease
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/hellfire-saga-android-experimental.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hellfire-saga-android-experimental
+          path: dist/
+
   release:
     # A pushed tag like v0.2.0, or running the workflow by hand with a
     # version, publishes both builds as a GitHub release.
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
-    needs: [linux, windows]
+    needs: [linux, windows, android, xbox-uwp]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -153,6 +196,7 @@ jobs:
           # fixed names, so the README's download buttons always fetch the latest
           (cd artifacts/hellfire-saga-pc-windows-x64 && zip -r ../../hellfire-saga-pc-windows-x64.zip hellfire-saga-pc)
           (cd artifacts/hellfire-saga-pc-linux-x64 && chmod +x hellfire-saga-pc/hellfire && tar czf ../../hellfire-saga-pc-linux-x64.tar.gz hellfire-saga-pc)
+          (cd artifacts/hellfire-saga-xbox-uwp-experimental && zip -r ../../hellfire-saga-xbox-experimental.zip hellfire-saga-xbox)
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,4 +205,6 @@ jobs:
             --title "HellFire Saga PC $TAG" \
             --notes-file .github/RELEASE_NOTES.md \
             hellfire-saga-pc-windows-x64.zip \
-            hellfire-saga-pc-linux-x64.tar.gz
+            hellfire-saga-pc-linux-x64.tar.gz \
+            artifacts/hellfire-saga-android-experimental/hellfire-saga-android-experimental.apk \
+            hellfire-saga-xbox-experimental.zip

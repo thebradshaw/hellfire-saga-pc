@@ -22,6 +22,8 @@
 #ifdef HF_UWP
 #include "uwp/uwp_platform.h"
 #endif
+#include "touch.h"
+#include "recomp/tcc_build.h"
 
 #define WIDE_EXTRA_COLUMNS  10   /* 320 + 10*8 = 400 pixels */
 #define MANIA_EXTRA_COLUMNS 13   /* 320 + 13*8 = 424 pixels, and 240 lines: Sonic Mania's picture */
@@ -143,7 +145,7 @@ static Canvas snapshot_frame(void)
 static void run_one_frame(void)
 {
   int n;
-  emu_set_pad(controls_pad());
+  emu_set_pad(controls_pad() | touch_pad());
   n = emu_run_frame(sound);
   audio_push(sound, n, settings.volume);
   gamefx_frame();
@@ -211,6 +213,21 @@ int main(int argc, char **argv)
   /* Xbox: B is the "back" button too; keep it from leaving the app. */
   SDL_SetHint(SDL_HINT_WINRT_HANDLE_BACK_BUTTON, "1");
 #endif
+#ifdef __ANDROID__
+  /* Back is the pause / back key, and phones play sideways. */
+  SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
+  /* "--native-selftest": check that native code can be built and run on
+     this machine (used by the Android CI check), then quit. */
+  if (argc > 1 && !strcmp(argv[1], "--native-selftest"))
+  {
+    char msg[300];
+    int ok = tcc_build_selftest(msg, sizeof(msg));
+    SDL_Log("%s", msg);
+    return ok ? 0 : 1;
+  }
+
   if (SDL_Init(SDL_INIT_EVENTS | SDL_INIT_TIMER) < 0)
   {
     fprintf(stderr, "SDL_Init failed: %s\n", SDL_GetError());
@@ -225,8 +242,13 @@ int main(int argc, char **argv)
   }
   audio_open(EMU_SAMPLE_RATE);
   controls_init();
-
+#ifdef __ANDROID__
+  touch_init(1);
+  base_path = SDL_strdup("");   /* the art is inside the APK: relative paths */
+#else
+  touch_init(0);
   base_path = SDL_GetBasePath();
+#endif
   {
     char icon_path[1200];
     Image icon;
@@ -263,11 +285,26 @@ int main(int argc, char **argv)
 
     while (SDL_PollEvent(&e))
     {
-      MenuAction a = controls_event(&e);
+      MenuAction a = controls_event(&e), touched = touch_event(&e);
       LauncherResult mouse_result = LAUNCH_NONE;
       PauseResult mouse_pause = PAUSE_NONE;
 
       if (e.type == SDL_QUIT) running = 0;
+      if (touched != MENU_NONE && mode == MODE_GAME) a = touched;   /* the pause button */
+
+      /* Phones: the app can be closed any time once it's in the
+         background, so pause and save now. */
+      if (e.type == SDL_APP_WILLENTERBACKGROUND || e.type == SDL_APP_TERMINATING)
+      {
+        if (mode == MODE_GAME)
+        {
+          mode = MODE_PAUSED;
+          pause_open();
+          audio_pause(1);
+        }
+        emu_save_sram();
+        settings_save();
+      }
 
       if (e.type == SDL_DROPFILE)
       {
@@ -277,10 +314,22 @@ int main(int argc, char **argv)
 
       if (a == MENU_FULLSCREEN)
       {
+#ifndef __ANDROID__
         settings.fullscreen = !settings.fullscreen;
+#endif
         video_set_fullscreen(settings.fullscreen);
         settings_save();
         continue;
+      }
+
+      /* Touch screens: a finger dragged up or down scrolls the launcher's
+         lists (the soundtrack), like a mouse wheel. */
+      if (mode == MODE_LAUNCHER && e.type == SDL_FINGERMOTION)
+      {
+        static float drag;
+        drag += e.tfinger.dy * 16.0f;   /* a row is about a sixteenth of the screen */
+        while (drag >= 1.0f)  { launcher_drag(+1); drag -= 1.0f; }
+        while (drag <= -1.0f) { launcher_drag(-1); drag += 1.0f; }
       }
 
       /* The mouse works the launcher and the pause menu. */
@@ -312,6 +361,15 @@ int main(int argc, char **argv)
           switch (mouse_result != LAUNCH_NONE ? mouse_result : launcher_event(a))
           {
             case LAUNCH_PLAY:
+#ifdef __ANDROID__
+              /* Building the native code takes a few seconds on a phone. */
+              if (launcher_rom_ready())
+              {
+                gfx_clear(&launcher, RGB(0, 0, 0));
+                gfx_text_centered(&launcher, LAUNCHER_W / 2, LAUNCHER_H / 2 - 8, "Loading...", 2, RGB(240, 222, 210));
+                video_present(launcher.px, launcher.w, launcher.h, launcher.pitch * 4, SCALE_FIT);
+              }
+#endif
               if (launcher_rom_ready() && start_game())
               {
                 mode = MODE_GAME;
@@ -385,6 +443,7 @@ int main(int argc, char **argv)
       else if (r < 0) launcher_set_notice("That file could not be copied. Try another drive or file.");
     }
 #endif
+    touch_set_playing(mode == MODE_GAME);
 
     /* Show the mouse pointer in the menus, hide it while playing. */
     {
