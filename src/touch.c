@@ -4,7 +4,8 @@
  * Sizes are fractions of the screen height, so the controls are the same
  * physical size in any orientation of a wide phone. Each finger is tied to
  * the control it first touched: the D-pad finger can slide all around the
- * pad, and the button finger can slide from A to B to C.
+ * pad. Sonic needs one action button, so there is one big jump button
+ * (it presses C; A, B and C all jump in the game).
  */
 #include <math.h>
 #include "touch.h"
@@ -20,7 +21,7 @@ typedef struct { float x, y, w, h; } Box;
 typedef struct
 {
   Circle dpad;
-  Circle btn[3];        /* A, B, C */
+  Circle jump;          /* the one action button: presses C */
   Box    start, pause;
 } Layout;
 
@@ -39,15 +40,14 @@ static int    screen_w = 1, screen_h = 1;   /* renderer output, last draw */
 static Layout layout(int w, int h)
 {
   Layout l;
-  float u = (float)h, m = u * 0.05f, b = u * 0.085f;
+  float u = (float)h, m = u * 0.05f;
   l.dpad.r = u * 0.19f;
   l.dpad.x = m + l.dpad.r * 1.15f;
   l.dpad.y = h - m - l.dpad.r * 1.15f;
-  /* A, B, C rise from left to right, like the Genesis pad. */
-  l.btn[2].x = w - m - b * 1.2f;        l.btn[2].y = h - m - b * 3.6f;
-  l.btn[1].x = l.btn[2].x - b * 2.35f;  l.btn[1].y = l.btn[2].y + b * 1.0f;
-  l.btn[0].x = l.btn[1].x - b * 2.35f;  l.btn[0].y = l.btn[1].y + b * 1.0f;
-  l.btn[0].r = l.btn[1].r = l.btn[2].r = b;
+  /* Under the right thumb, level with the D-pad. */
+  l.jump.r = u * 0.15f;
+  l.jump.x = w - m - l.jump.r * 1.3f;
+  l.jump.y = l.dpad.y;
   l.start.w = u * 0.2f;  l.start.h = u * 0.08f;
   l.start.x = w - m - l.start.w;  l.start.y = m;
   l.pause.w = u * 0.1f;  l.pause.h = u * 0.08f;
@@ -65,18 +65,11 @@ static int in_box(const Box *b, float x, float y, float grow)
   return x >= b->x - grow && x < b->x + b->w + grow && y >= b->y - grow && y < b->y + b->h + grow;
 }
 
-/* The A/B/C button under (x, y), or -1. Generous, so a thumb can't miss. */
-static int button_at(const Layout *l, float x, float y)
+/* Whether (x, y) is on the jump button. Generous, so a thumb can't miss. */
+static int on_jump(const Layout *l, float x, float y)
 {
-  int i, best = -1;
-  float best_d = 0;
-  for (i = 0; i < 3; i++)
-  {
-    float d = dist2(x, y, l->btn[i].x, l->btn[i].y);
-    float reach = l->btn[i].r * 1.5f;
-    if (d < reach * reach && (best < 0 || d < best_d)) { best = i; best_d = d; }
-  }
-  return best;
+  float reach = l->jump.r * 1.5f;
+  return dist2(x, y, l->jump.x, l->jump.y) < reach * reach;
 }
 
 static int control_at(const Layout *l, float x, float y)
@@ -85,7 +78,7 @@ static int control_at(const Layout *l, float x, float y)
   if (in_box(&l->pause, x, y, l->pause.h * 0.5f)) return CTL_PAUSE;
   if (in_box(&l->start, x, y, l->start.h * 0.5f)) return CTL_START;
   if (dist2(x, y, l->dpad.x, l->dpad.y) < reach * reach) return CTL_DPAD;
-  if (button_at(l, x, y) >= 0) return CTL_BUTTONS;
+  if (on_jump(l, x, y)) return CTL_BUTTONS;
   return CTL_NONE;
 }
 
@@ -184,7 +177,6 @@ uint16_t touch_pad(void)
   Layout l = layout(screen_w, screen_h);
   uint16_t b = 0;
   int i;
-  static const uint16_t abc[3] = { EMU_BTN_A, EMU_BTN_B, EMU_BTN_C };
   if (!playing) return 0;
   for (i = 0; i < MAX_FINGERS; i++)
   {
@@ -192,11 +184,7 @@ uint16_t touch_pad(void)
     if (!f->used) continue;
     if (f->ctl == CTL_DPAD) b |= dpad_bits(&l, f->x, f->y);
     else if (f->ctl == CTL_START) b |= EMU_BTN_START;
-    else if (f->ctl == CTL_BUTTONS)
-    {
-      int k = button_at(&l, f->x, f->y);
-      if (k >= 0) b |= abc[k];
-    }
+    else if (f->ctl == CTL_BUTTONS) b |= EMU_BTN_C;   /* held while the finger stays down */
   }
   return b;
 }
@@ -241,10 +229,15 @@ static const unsigned char *glyph(char ch)
   static const unsigned char S[7] = { 15, 16, 16, 14, 1, 1, 30 };
   static const unsigned char T[7] = { 31, 4, 4, 4, 4, 4, 4 };
   static const unsigned char R[7] = { 30, 17, 17, 30, 20, 18, 17 };
+  static const unsigned char J[7] = { 7, 2, 2, 2, 2, 18, 12 };
+  static const unsigned char U[7] = { 17, 17, 17, 17, 17, 17, 14 };
+  static const unsigned char M[7] = { 17, 27, 21, 21, 17, 17, 17 };
+  static const unsigned char P[7] = { 30, 17, 17, 30, 16, 16, 16 };
   switch (ch)
   {
     case 'A': return A; case 'B': return B; case 'C': return C;
     case 'S': return S; case 'T': return T; case 'R': return R;
+    case 'J': return J; case 'U': return U; case 'M': return M; case 'P': return P;
     default:  return NULL;
   }
 }
@@ -267,10 +260,8 @@ void touch_draw(SDL_Renderer *r, int out_w, int out_h)
 {
   Layout l;
   uint16_t held;
-  int i;
   const SDL_Color base = { 255, 255, 255, 46 }, lit = { 255, 255, 255, 120 };
   const SDL_Color ink = { 255, 255, 255, 150 }, arms = { 255, 255, 255, 50 };
-  static const uint16_t abc[3] = { EMU_BTN_A, EMU_BTN_B, EMU_BTN_C };
 
   if (out_w > 0 && out_h > 0) { screen_w = out_w; screen_h = out_h; }
   if (!playing || !shown) return;
@@ -290,12 +281,8 @@ void touch_draw(SDL_Renderer *r, int out_w, int out_h)
     if (held & EMU_BTN_RIGHT) fill_rect(r, cx + arm / 2, cy - arm / 2, R * 0.85f - arm / 2, arm, lit);
   }
 
-  for (i = 0; i < 3; i++)
-  {
-    const Circle *c = &l.btn[i];
-    fill_circle(r, c->x, c->y, c->r, (held & abc[i]) ? lit : base);
-    label(r, c->x, c->y, i == 0 ? "A" : i == 1 ? "B" : "C", c->r * 0.13f, ink);
-  }
+  fill_circle(r, l.jump.x, l.jump.y, l.jump.r, (held & EMU_BTN_C) ? lit : base);
+  label(r, l.jump.x, l.jump.y, "JUMP", l.jump.r * 0.06f, ink);
 
   fill_rect(r, l.start.x, l.start.y, l.start.w, l.start.h, (held & EMU_BTN_START) ? lit : base);
   label(r, l.start.x + l.start.w / 2, l.start.y + l.start.h / 2, "START", l.start.h * 0.09f, ink);

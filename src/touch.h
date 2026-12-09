@@ -1,7 +1,7 @@
 /*
  * touch.h - on-screen controls for touch screens (phones and tablets).
  *
- * A D-pad on the left, A/B/C on the right, Start top right and a pause
+ * A D-pad on the left, one Jump button on the right, Start top right and a pause
  * button top left, drawn over the game in see-through white. They show
  * while playing on a touch screen and hide when a controller or the
  * keyboard is used; a touch brings them back.

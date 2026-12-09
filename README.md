@@ -167,7 +167,7 @@ and the native code.
 - **ROM:** on first start, tap **Choose ROM** and pick the patched `.gen` or
   `.bin` file in Android's file picker. The app checks it and keeps its own
   copy; nothing is ever downloaded.
-- **Touch controls:** D-pad bottom left, A/B/C bottom right, Start top right,
+- **Touch controls:** D-pad bottom left, one Jump button bottom right, Start top right,
   pause top left. They hide when a controller is used and come back on a
   touch. **Controllers:** any pad Android knows (Xbox, PlayStation, Switch
   Pro, most Bluetooth pads), same buttons as on PC. **Back** pauses.
