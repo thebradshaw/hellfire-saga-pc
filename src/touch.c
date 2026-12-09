@@ -4,8 +4,8 @@
  * Sizes are fractions of the screen height, so the controls are the same
  * physical size in any orientation of a wide phone. Each finger is tied to
  * the control it first touched: the D-pad finger can slide all around the
- * pad. Sonic needs one action button, so there is one big jump button
- * (it presses C; A, B and C all jump in the game).
+ * pad. Sonic needs one action button, so there is one big unlabelled
+ * button (it presses C; A, B and C all jump in the game).
  */
 #include <math.h>
 #include "touch.h"
@@ -21,7 +21,7 @@ typedef struct { float x, y, w, h; } Box;
 typedef struct
 {
   Circle dpad;
-  Circle jump;          /* the one action button: presses C */
+  Circle jump;          /* the one action button (no label): presses C */
   Box    start, pause;
 } Layout;
 
@@ -229,15 +229,10 @@ static const unsigned char *glyph(char ch)
   static const unsigned char S[7] = { 15, 16, 16, 14, 1, 1, 30 };
   static const unsigned char T[7] = { 31, 4, 4, 4, 4, 4, 4 };
   static const unsigned char R[7] = { 30, 17, 17, 30, 20, 18, 17 };
-  static const unsigned char J[7] = { 7, 2, 2, 2, 2, 18, 12 };
-  static const unsigned char U[7] = { 17, 17, 17, 17, 17, 17, 14 };
-  static const unsigned char M[7] = { 17, 27, 21, 21, 17, 17, 17 };
-  static const unsigned char P[7] = { 30, 17, 17, 30, 16, 16, 16 };
   switch (ch)
   {
     case 'A': return A; case 'B': return B; case 'C': return C;
     case 'S': return S; case 'T': return T; case 'R': return R;
-    case 'J': return J; case 'U': return U; case 'M': return M; case 'P': return P;
     default:  return NULL;
   }
 }
@@ -282,7 +277,6 @@ void touch_draw(SDL_Renderer *r, int out_w, int out_h)
   }
 
   fill_circle(r, l.jump.x, l.jump.y, l.jump.r, (held & EMU_BTN_C) ? lit : base);
-  label(r, l.jump.x, l.jump.y, "JUMP", l.jump.r * 0.06f, ink);
 
   fill_rect(r, l.start.x, l.start.y, l.start.w, l.start.h, (held & EMU_BTN_START) ? lit : base);
   label(r, l.start.x + l.start.w / 2, l.start.y + l.start.h / 2, "START", l.start.h * 0.09f, ink);
