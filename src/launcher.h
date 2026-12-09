@@ -16,7 +16,8 @@ typedef enum
   LAUNCH_NONE = 0,
   LAUNCH_PLAY,
   LAUNCH_QUIT,
-  LAUNCH_VIDEO_CHANGED   /* fullscreen / vsync / scale changed in options */
+  LAUNCH_VIDEO_CHANGED,  /* fullscreen / vsync / scale changed in options */
+  LAUNCH_PICK_ROM        /* Xbox / UWP: open the system file picker */
 } LauncherResult;
 
 typedef enum
@@ -37,6 +38,9 @@ int  launcher_rom_ready(void);
 
 /* A file was dragged onto the window (or given on the command line). */
 void launcher_offer_rom(const char *path);
+
+/* A one-line message under the menus (e.g. the file picker failed). */
+void launcher_set_notice(const char *s);
 
 LauncherResult launcher_event(MenuAction a);
 

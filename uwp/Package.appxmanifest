@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Xbox / UWP build (experimental). The Publisher must match the test
+     certificate the Build workflow signs the package with. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap mp">
+
+  <Identity Name="HellFireSagaPC.Experimental" Publisher="CN=HellFireSagaPC" Version="1.2.0.0" />
+  <!-- Required by the packaging tools; unused (no phone). -->
+  <mp:PhoneIdentity PhoneProductId="6c3d1a52-4f0e-4c8e-9a7a-2f1d5b0e8c11" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+
+  <Properties>
+    <DisplayName>Sonic the HellFire Saga (experimental)</DisplayName>
+    <PublisherDisplayName>HellFire Saga PC</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.17763.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="hellfire.App">
+      <uap:VisualElements
+        DisplayName="Sonic the HellFire Saga"
+        Description="Sonic the HellFire Saga, native port (experimental Xbox build). Bring your own patched ROM."
+        BackgroundColor="#1a060e"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#1a060e" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Lets the bundled TinyCC turn the recompiled game code executable
+         (VirtualProtectFromApp). Without it the game falls back to the
+         emulated 68000. -->
+    <Capability Name="codeGeneration" />
+  </Capabilities>
+</Package>

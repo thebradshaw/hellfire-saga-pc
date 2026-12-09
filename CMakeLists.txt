@@ -7,6 +7,20 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
+# Xbox / UWP (experimental): configure with -DCMAKE_SYSTEM_NAME=WindowsStore
+# -DCMAKE_SYSTEM_VERSION=10.0 and -DHF_SDL2_SOURCE=<SDL2 source folder>.
+# See uwp/README.md. The PC builds are not affected.
+set(HF_UWP OFF)
+if(WINDOWS_STORE)
+  set(HF_UWP ON)
+  # UWP projects turn on /sdl, which makes the C runtime's "unsafe" warnings
+  # errors in the vendored code.
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+  # The core writes GCC's __inline__ in places; MSVC spells it __inline.
+  add_compile_definitions(__inline__=__inline)
+  add_compile_options(/sdl-)
+endif()
+
 # ---------------------------------------------------------------------------
 # Emulator core: Genesis Plus GX Wide (non-commercial license, see
 # third_party/gpgx-wide/LICENSE.txt). Built as a static library with our own
@@ -45,13 +59,26 @@ elseif(MSVC)
 endif()
 
 # ---------------------------------------------------------------------------
-# SDL2
+# SDL2 (the UWP build makes its own, static, from SDL's source)
 # ---------------------------------------------------------------------------
 # HELLFIRE_BUILD_GAME=OFF builds only the command-line tools (no SDL2), for
 # example to check the native code on another CPU. On Android, SDL2 is built
 # from source along with the game (see android/).
 option(HELLFIRE_BUILD_GAME "Build the game (needs SDL2)" ON)
-if(ANDROID)
+if(HF_UWP)
+  set(HF_SDL2_SOURCE "" CACHE PATH "SDL2 source folder for the UWP build")
+  if(NOT HF_SDL2_SOURCE)
+    message(FATAL_ERROR "The UWP build needs -DHF_SDL2_SOURCE=<SDL2 source folder>")
+  endif()
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST OFF CACHE BOOL "" FORCE)
+  set(SDL_LIBC ON CACHE BOOL "" FORCE)   # use the UWP C runtime, as SDL's own UWP project does
+  set(SDL2_DISABLE_SDL2MAIN ON CACHE BOOL "" FORCE)
+  set(SDL2_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+  set(SDL2_DISABLE_UNINSTALL ON CACHE BOOL "" FORCE)
+  add_subdirectory(${HF_SDL2_SOURCE} ${CMAKE_BINARY_DIR}/sdl2 EXCLUDE_FROM_ALL)
+elseif(ANDROID)
   if(NOT HF_SDL2_SOURCE_DIR)
     message(FATAL_ERROR "Set HF_SDL2_SOURCE_DIR to SDL2's source tree")
   endif()
@@ -79,6 +106,14 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64|aarch64|arm64|ARM64")
   endif()
   if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(libtcc PRIVATE -O2 -fno-strict-aliasing -w)
+  elseif(MSVC)
+    target_compile_options(libtcc PRIVATE /O2 /w)
+  endif()
+  if(HF_UWP)
+    # Executable memory only through VirtualProtectFromApp; no DLL loading,
+    # no lookup of tcc's own folder (we pass -nostdlib -nostdinc anyway).
+    target_compile_definitions(libtcc PRIVATE _WIN32_WINNT=0x0A00 CONFIG_TCCDIR=".")
+    target_compile_options(libtcc PRIVATE /FI${CMAKE_SOURCE_DIR}/src/uwp/tcc_uwp_compat.h)
   endif()
   target_compile_definitions(libtcc INTERFACE HF_HAVE_LIBTCC)
   if(UNIX)
@@ -113,7 +148,19 @@ include_directories(${CMAKE_BINARY_DIR}/generated)
 # ---------------------------------------------------------------------------
 if(HELLFIRE_BUILD_GAME)
 set(HELLFIRE_RESOURCES "")
-if(WIN32)
+if(HF_UWP)
+  # Entry point, file picker, app manifest, tile art, and the launcher art
+  # packed into the app (assets/ next to the exe, as on PC).
+  set(HF_UWP_CPP src/uwp/uwp_main.cpp src/uwp/uwp_platform.cpp)
+  set_source_files_properties(${HF_UWP_CPP} PROPERTIES COMPILE_OPTIONS "/ZW;/EHsc")
+  file(GLOB HF_UWP_TILES ${CMAKE_SOURCE_DIR}/uwp/Assets/*.png)
+  set_source_files_properties(${HF_UWP_TILES} PROPERTIES VS_DEPLOYMENT_CONTENT 1 VS_DEPLOYMENT_LOCATION "Assets")
+  file(GLOB HF_UWP_ART ${CMAKE_SOURCE_DIR}/assets/*.png)
+  set_source_files_properties(${HF_UWP_ART} PROPERTIES VS_DEPLOYMENT_CONTENT 1 VS_DEPLOYMENT_LOCATION "assets")
+  file(GLOB HF_UWP_FONTS ${CMAKE_SOURCE_DIR}/assets/fonts/*)
+  set_source_files_properties(${HF_UWP_FONTS} PROPERTIES VS_DEPLOYMENT_CONTENT 1 VS_DEPLOYMENT_LOCATION "assets/fonts")
+  set(HELLFIRE_RESOURCES ${HF_UWP_CPP} uwp/Package.appxmanifest ${HF_UWP_TILES} ${HF_UWP_ART} ${HF_UWP_FONTS})
+elseif(WIN32)
   enable_language(RC)
   set(HELLFIRE_RESOURCES src/hellfire.rc)
 endif()
@@ -148,10 +195,20 @@ target_link_libraries(hellfire PRIVATE gpgx ${HF_TCC_LIB})
 if(UNIX)
   target_link_libraries(hellfire PRIVATE ${CMAKE_DL_LIBS})
 endif()
-if(TARGET SDL2::SDL2main AND NOT ANDROID)
+if(HF_UWP)
+  target_compile_definitions(hellfire PRIVATE HF_UWP)
+  target_link_libraries(hellfire PRIVATE SDL2-static)
+  # Runs on Windows 10 1809 and later, and on every current Xbox system.
+  set_target_properties(hellfire PROPERTIES VS_GLOBAL_AppxPackage true
+                        VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION 10.0.17763.0)
+  # UWP apps use the DLL C runtime (msvcrt + vccorlib), never the static one.
+  target_link_options(hellfire PRIVATE /NODEFAULTLIB:LIBCMT)
+elseif(TARGET SDL2::SDL2main AND NOT ANDROID)
   target_link_libraries(hellfire PRIVATE SDL2::SDL2main)
 endif()
-if(TARGET SDL2::SDL2-static AND HELLFIRE_STATIC_SDL)
+if(HF_UWP)
+  # linked above
+elseif(TARGET SDL2::SDL2-static AND HELLFIRE_STATIC_SDL)
   target_link_libraries(hellfire PRIVATE SDL2::SDL2-static)
 else()
   target_link_libraries(hellfire PRIVATE SDL2::SDL2)
@@ -171,7 +228,7 @@ if(MINGW)
   # No libgcc DLL to ship: only SDL2.dll sits next to the exe.
   target_link_options(hellfire PRIVATE -static-libgcc)
 endif()
-if(WIN32 AND TARGET SDL2::SDL2)
+if(WIN32 AND NOT HF_UWP AND TARGET SDL2::SDL2)
   add_custom_command(TARGET hellfire POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:SDL2::SDL2> $<TARGET_FILE_DIR:hellfire>)
@@ -179,6 +236,12 @@ endif()
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(hellfire PRIVATE -Wall -Wextra -Wno-unused-parameter)
+endif()
+
+# The UWP app is packed by Visual Studio; the PC builds stop here.
+if(HF_UWP)
+  add_dependencies(hellfire hf_rt_embed)
+  return()
 endif()
 
 # Launcher art sits next to the executable (on Android, in the APK).

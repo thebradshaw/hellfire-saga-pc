@@ -67,6 +67,70 @@ jobs:
           name: hellfire-saga-pc-windows-x64
           path: dist/
 
+  xbox-uwp:
+    # Experimental Xbox / UWP app, for Xbox Developer Mode (or sideloading
+    # on a Windows PC). Signed with a throwaway test certificate made here;
+    # its .cer is in the download. Released as hellfire-saga-xbox-experimental.zip.
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get SDL2 source
+        shell: bash
+        run: |
+          curl -sSL -o sdl.tgz https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL2-${SDL_VERSION}.tar.gz
+          tar xzf sdl.tgz
+      - name: Configure
+        shell: pwsh
+        run: |
+          cmake -B build-uwp -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_SYSTEM_NAME=WindowsStore" "-DCMAKE_SYSTEM_VERSION=10.0" `
+            "-DHF_SDL2_SOURCE=$env:GITHUB_WORKSPACE/SDL2-$env:SDL_VERSION"
+      - name: Build and pack
+        shell: pwsh
+        run: |
+          cmake --build build-uwp --config Release --target hellfire -- /m `
+            "/p:AppxPackageSigningEnabled=false" "/p:GenerateAppxPackageOnBuild=true" `
+            "/p:UapAppxPackageBuildMode=SideloadOnly" "/p:AppxBundle=Never" `
+            "/p:AppxPackageDir=$env:GITHUB_WORKSPACE/AppPackages/"
+      - name: Sign with a test certificate
+        shell: pwsh
+        run: |
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=HellFireSagaPC" `
+            -KeyUsage DigitalSignature -FriendlyName "HellFire Saga PC test" `
+            -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $pw = ConvertTo-SecureString -String "hellfire" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath test.pfx -Password $pw | Out-Null
+          New-Item -ItemType Directory -Force dist/hellfire-saga-xbox | Out-Null
+          Export-Certificate -Cert $cert -FilePath dist/hellfire-saga-xbox/HellFireSagaPC-test.cer | Out-Null
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          $pkg = Get-ChildItem AppPackages -Recurse -Include *.msix,*.appx | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } | Select-Object -First 1
+          if (-not $pkg) { Get-ChildItem AppPackages -Recurse; throw "no package was made" }
+          & $signtool.FullName sign /fd SHA256 /f test.pfx /p hellfire $pkg.FullName
+          if ($LASTEXITCODE) { throw "signing failed" }
+          Copy-Item $pkg.FullName "dist/hellfire-saga-xbox/HellFireSaga-xbox-experimental$($pkg.Extension)"
+          $deps = Get-ChildItem AppPackages -Recurse -Include *.appx,*.msix | Where-Object { $_.FullName -match '\\Dependencies\\x64\\' }
+          if ($deps) {
+            New-Item -ItemType Directory -Force dist/hellfire-saga-xbox/Dependencies | Out-Null
+            $deps | Copy-Item -Destination dist/hellfire-saga-xbox/Dependencies
+          }
+          Copy-Item uwp/README.md dist/hellfire-saga-xbox/README-XBOX.md
+          Copy-Item third_party/gpgx-wide/LICENSE.txt dist/hellfire-saga-xbox/
+          Copy-Item third_party/tinycc/COPYING dist/hellfire-saga-xbox/TinyCC-COPYING.txt
+          Get-ChildItem -Recurse dist
+      - name: Show package contents
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem dist/hellfire-saga-xbox | Where-Object { $_.Extension -in '.msix','.appx' } | Select-Object -First 1
+          Copy-Item $msix.FullName pkg.zip
+          Expand-Archive pkg.zip pkg
+          Get-ChildItem -Recurse -File pkg | ForEach-Object { $_.FullName.Substring((Resolve-Path pkg).Path.Length) }
+          Get-Content pkg/AppxManifest.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hellfire-saga-xbox-uwp-experimental
+          path: dist/
+
   android:
     # Experimental: the same C game as an Android app (APK), with touch
     # controls. Built with the NDK; SDL2 comes from its source release.
@@ -114,7 +178,7 @@ jobs:
     # A pushed tag like v0.2.0, or running the workflow by hand with a
     # version, publishes both builds as a GitHub release.
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
-    needs: [linux, windows, android]
+    needs: [linux, windows, android, xbox-uwp]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -132,6 +196,7 @@ jobs:
           # fixed names, so the README's download buttons always fetch the latest
           (cd artifacts/hellfire-saga-pc-windows-x64 && zip -r ../../hellfire-saga-pc-windows-x64.zip hellfire-saga-pc)
           (cd artifacts/hellfire-saga-pc-linux-x64 && chmod +x hellfire-saga-pc/hellfire && tar czf ../../hellfire-saga-pc-linux-x64.tar.gz hellfire-saga-pc)
+          (cd artifacts/hellfire-saga-xbox-uwp-experimental && zip -r ../../hellfire-saga-xbox-experimental.zip hellfire-saga-xbox)
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -141,4 +206,5 @@ jobs:
             --notes-file .github/RELEASE_NOTES.md \
             hellfire-saga-pc-windows-x64.zip \
             hellfire-saga-pc-linux-x64.tar.gz \
-            artifacts/hellfire-saga-android-experimental/hellfire-saga-android-experimental.apk
+            artifacts/hellfire-saga-android-experimental/hellfire-saga-android-experimental.apk \
+            hellfire-saga-xbox-experimental.zip
