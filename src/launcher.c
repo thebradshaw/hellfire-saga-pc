@@ -4,6 +4,9 @@
 #include "romcheck.h"
 #include "settings.h"
 #include "soundtrack.h"
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 
 /* Palette pulled from the HellFire Saga title screen. */
 #define COL_BG_TOP    RGB(26, 6, 14)
@@ -80,7 +83,15 @@ int launcher_rom_ready(void) { return rom.status == ROM_OK; }
 void launcher_offer_rom(const char *path)
 {
   RomCheck c;
+  char kept[1024];
   romcheck_file(path, &c);
+#ifdef __ANDROID__
+  /* Android: path is our copy of the picked file. Keep it if it's right. */
+  if (c.status == ROM_OK && android_keep_rom(path, kept, sizeof(kept))) path = kept;
+  else if (c.status != ROM_OK) android_drop_rom(path);
+#else
+  (void)kept;
+#endif
   if (c.status == ROM_OK)
   {
     snprintf(settings.rom_path, sizeof(settings.rom_path), "%s", path);
@@ -138,7 +149,11 @@ static LauncherResult change_option(int i, int dir)
   switch (i)
   {
     case 0: settings.widescreen = (settings.widescreen + dir + SCREEN_COUNT) % SCREEN_COUNT; break;
+#ifdef __ANDROID__
+    case 1: break;   /* phones: always fullscreen */
+#else
     case 1: settings.fullscreen = !settings.fullscreen; settings_save(); return LAUNCH_VIDEO_CHANGED;
+#endif
     case 2: settings.scale_mode = !settings.scale_mode; break;
     case 3: settings.crt = (settings.crt + dir + CRT_COUNT) % CRT_COUNT; break;
     case 4: settings.fps120 = !settings.fps120; break;
@@ -168,6 +183,9 @@ LauncherResult launcher_event(MenuAction a)
   {
     case SCR_SETUP:
       if (a == MENU_PAUSE || a == MENU_BACK) return LAUNCH_QUIT;
+#ifdef __ANDROID__
+      if (a == MENU_OK) android_pick_rom();
+#endif
       break;
 
     case SCR_MAIN:
@@ -327,12 +345,33 @@ static int paragraph(Canvas *c, int y, const char *s, uint32_t col)
   return gfx_font_wrapped(c, &f_body, CENTER_X, y, COLUMN_W, s, col);
 }
 
+#ifdef __ANDROID__
+static struct { int x, y, w, h; } pick_button;
+#endif
+
 static void draw_setup(Canvas *c)
 {
   int y = CONTENT_Y;
 
   draw_heading(c, y, "Set Up Your Game");
   y += f_title.line_h + 8;
+#ifdef __ANDROID__
+  /* Shorter, to leave room for the button. */
+  y = paragraph(c, y, "This port does not include the game. You need your own "
+                      "HellFire Saga v2.11 ROM, already patched.", COL_TEXT) + 6;
+  y = paragraph(c, y, "1. Patch your own Sonic 3 ROM with the HellFire Saga v2.11 patch.", COL_TEXT) + 2;
+  y = paragraph(c, y, "2. Copy the .gen or .bin file to this device and tap Choose ROM.", COL_TEXT) + 6;
+  if (rom.status != ROM_MISSING || notice[0])
+    y = paragraph(c, y, notice[0] ? notice : romcheck_advice(rom.status), COL_BAD) + 6;
+
+  /* The button that opens Android's file picker. */
+  pick_button.w = 260; pick_button.h = 38;
+  pick_button.x = CENTER_X - pick_button.w / 2; pick_button.y = y;
+  draw_selection(c, y, pick_button.h, pick_button.w);
+  gfx_font_centered(c, &f_title, CENTER_X, y + 1, "Choose ROM", COL_ACCENT);
+
+  draw_hint(c, "Back: quit");
+#else
   y = paragraph(c, y, "This port does not include the game. You need your own "
                       "HellFire Saga v2.11 ROM, already patched.", COL_TEXT) + 8;
   y = paragraph(c, y, "1. Patch your own Sonic 3 ROM with the HellFire Saga v2.11 patch, "
@@ -344,6 +383,7 @@ static void draw_setup(Canvas *c)
     paragraph(c, y, notice[0] ? notice : romcheck_advice(rom.status), COL_BAD);
 
   draw_hint(c, "Esc: quit");
+#endif
 }
 
 static void draw_options(Canvas *c)
@@ -548,9 +588,19 @@ LauncherResult launcher_mouse(int x, int y, int button)
       break;
 
     case SCR_SETUP:
+#ifdef __ANDROID__
+      if (button == 1 && x >= pick_button.x && x < pick_button.x + pick_button.w &&
+          y >= pick_button.y && y < pick_button.y + pick_button.h)
+        android_pick_rom();
+#endif
       break;
   }
   return LAUNCH_NONE;
+}
+
+void launcher_drag(int steps)
+{
+  if (screen == SCR_SOUNDTRACK) launcher_wheel(steps);
 }
 
 LauncherResult launcher_wheel(int steps)

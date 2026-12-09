@@ -151,3 +151,23 @@ void tcc_build_free(void *handle)
 #endif
   free(hd);
 }
+
+int tcc_build_selftest(char *msg, size_t n)
+{
+  static const char src[] =
+    "void *memcpy(void *d, const void *s, unsigned long n);\n"
+    "int hf_native_init(int x)\n"
+    "{\n"
+    "  char a[8] = \"hfs\", b[8];\n"
+    "  memcpy(b, a, 4);\n"
+    "  return b[1] * x;\n"
+    "}\n";
+  char err[256] = "";
+  void *init = NULL, *h = tcc_build(src, &init, err, sizeof(err));
+  int got;
+  if (!h) { snprintf(msg, n, "native self-test: build failed: %s", err); return 0; }
+  got = ((int (*)(int))init)(3);
+  tcc_build_free(h);
+  snprintf(msg, n, "native self-test: %s (got %d, want %d)", got == 'f' * 3 ? "OK" : "WRONG", got, 'f' * 3);
+  return got == 'f' * 3;
+}

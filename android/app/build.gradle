@@ -1,0 +1,88 @@
+// The Android app (experimental): the same C game as the PC version, built
+// as libmain.so with the NDK and started by SDL's Java activity.
+//
+// SDL2's source tree is needed (for its Java files and to build libSDL2.so):
+// set SDL2_SOURCE_DIR, or unpack it to android/SDL2. See android/README.md.
+plugins {
+    id 'com.android.application'
+}
+
+def repoDir = rootProject.file('..')
+def sdlDir = System.getenv('SDL2_SOURCE_DIR') ?: rootProject.file('SDL2').absolutePath
+def apkAssets = layout.buildDirectory.dir('apk-assets').get().asFile
+
+// Optional release key, from the environment (CI secrets); otherwise the
+// build is signed with the debug key.
+def keystorePath = System.getenv('HF_KEYSTORE')
+
+android {
+    namespace 'io.github.thebradshaw.hellfiresaga'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.thebradshaw.hellfiresaga'
+        minSdk 21
+        targetSdk 35
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName System.getenv('HF_VERSION_NAME') ?: 'experimental'
+        ndk {
+            // Phones and tablets (ARM64), and x86-64 for emulators and Chromebooks.
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+        externalNativeBuild {
+            cmake {
+                arguments "-DHF_SDL2_SOURCE_DIR=${sdlDir}",
+                          '-DSDL_SHARED=ON', '-DSDL_STATIC=OFF', '-DSDL_TEST=OFF'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file('../../CMakeLists.txt')
+        }
+    }
+
+    signingConfigs {
+        if (keystorePath) {
+            release {
+                storeFile file(keystorePath)
+                storePassword System.getenv('HF_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('HF_KEY_ALIAS')
+                keyPassword System.getenv('HF_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystorePath ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += ["${sdlDir}/android-project/app/src/main/java"]
+            // The launcher art, at assets/... inside the APK, where the game
+            // looks for it.
+            assets.srcDirs += [apkAssets]
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+def copyGameAssets = tasks.register('copyGameAssets', Copy) {
+    from new File(repoDir, 'assets')
+    exclude 'icon.ico'
+    into new File(apkAssets, 'assets')
+}
+preBuild.dependsOn copyGameAssets

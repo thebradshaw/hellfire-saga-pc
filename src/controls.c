@@ -65,7 +65,8 @@ MenuAction controls_event(const SDL_Event *e)
         case SDLK_SPACE:  return MENU_OK;
         case SDLK_x:
         case SDLK_BACKSPACE: return MENU_BACK;
-        case SDLK_ESCAPE: return MENU_PAUSE;
+        case SDLK_ESCAPE:
+        case SDLK_AC_BACK: return MENU_PAUSE;   /* Android's back button too */
         case SDLK_F11:    return MENU_FULLSCREEN;
         default: break;
       }

@@ -139,6 +139,11 @@ static void sram_write(void)
   fclose(f);
 }
 
+void emu_save_sram(void)
+{
+  if (loaded) sram_write();
+}
+
 void emu_set_extra_lines(int above, int below)
 {
   config.v_extra_lines = (uint8_t)above;
