@@ -1,5 +1,5 @@
 A port of **Sonic the HellFire Saga** for Windows and Linux, and now Android
-(experimental), made by Vibe Slop Studios.
+and Xbox (both experimental), made by Vibe Slop Studios.
 
 **You need your own ROM.** This download contains no game data. Bring the
 HellFire Saga v2.11 ROM, already patched onto your own Sonic 3 ROM (SHA-1
@@ -11,8 +11,16 @@ HellFire Saga v2.11 ROM, already patched onto your own Sonic 3 ROM (SHA-1
 **Android (experimental):** install `hellfire-saga-android-experimental.apk`
 (allow installs from your browser or file manager), tap **Choose ROM** and
 pick your patched ROM.
+**Xbox (experimental):** `hellfire-saga-xbox-experimental.zip` is a UWP app for
+an Xbox One or Series X|S in **Developer Mode** (needs a Microsoft Partner
+Center developer account; the Xbox Store doesn't allow apps like this).
+Install the `.msix` plus the file in `Dependencies` through the Xbox Device
+Portal, then in Dev Home set its App type to **Game**. On the setup screen
+press A and pick your already patched ROM from a USB drive; View opens the
+pause menu. Not yet tested on a real console. Full steps are in
+`README-XBOX.md` in the zip.
 
-New in 1.3: **Android app (experimental)**
+New in 1.3: **Android and Xbox apps (experimental)**
 - The same game as on PC, for Android 5.0 or newer: Mania mode, boss bars,
   the soundtrack player, 120 FPS mode, and native code, which the phone
   compiles from your ROM when you press Play (a few seconds).
